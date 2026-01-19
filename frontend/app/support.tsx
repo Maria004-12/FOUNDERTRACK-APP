@@ -213,7 +213,7 @@ export default function SupportScreen() {
             </View>
 
             <Text style={styles.description}>
-              Your feedback helps us improve BizPulse. Tell us what you love or what could be better!
+              Your feedback helps us improve FounderTrack. Tell us what you love or what could be better!
             </Text>
 
             <View style={styles.feedbackForm}>
