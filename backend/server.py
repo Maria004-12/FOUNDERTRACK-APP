@@ -636,10 +636,10 @@ async def update_task(
     
     return {"message": "Task updated"}
 
-# ==================== INSIGHTS ====================
+# ==================== WEEKLY PERFORMANCE ====================
 
-@api_router.get("/insights")
-async def get_insights(
+@api_router.get("/weekly-performance")
+async def get_weekly_performance(
     authorization: Optional[str] = Header(None),
     session_token: Optional[str] = Cookie(None)
 ):
@@ -647,15 +647,24 @@ async def get_insights(
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
     
-    insights = []
-    
-    # Get this week's data
     today = datetime.now(timezone.utc)
     week_ago = (today - timedelta(days=7)).strftime("%Y-%m-%d")
     today_str = today.strftime("%Y-%m-%d")
-    
-    # Previous week
     two_weeks_ago = (today - timedelta(days=14)).strftime("%Y-%m-%d")
+    
+    # This week's revenue
+    this_week_income_cursor = db.income.find({
+        "user_id": user.user_id,
+        "date": {"$gte": week_ago, "$lte": today_str}
+    }, {"_id": 0})
+    this_week_revenue = sum([inc["amount"] async for inc in this_week_income_cursor])
+    
+    # Last week's revenue
+    last_week_income_cursor = db.income.find({
+        "user_id": user.user_id,
+        "date": {"$gte": two_weeks_ago, "$lt": week_ago}
+    }, {"_id": 0})
+    last_week_revenue = sum([inc["amount"] async for inc in last_week_income_cursor])
     
     # This week's expenses
     this_week_expenses_cursor = db.expenses.find({
@@ -671,15 +680,114 @@ async def get_insights(
     }, {"_id": 0})
     last_week_expenses = sum([exp["amount"] async for exp in last_week_expenses_cursor])
     
-    # Expense change insight
+    # Calculate changes
+    revenue_change = 0
+    expense_change = 0
+    
+    if last_week_revenue > 0:
+        revenue_change = ((this_week_revenue - last_week_revenue) / last_week_revenue) * 100
+    elif this_week_revenue > 0:
+        revenue_change = 100  # New revenue this week
+    
     if last_week_expenses > 0:
-        change_pct = ((this_week_expenses - last_week_expenses) / last_week_expenses) * 100
-        if abs(change_pct) > 10:
+        expense_change = ((this_week_expenses - last_week_expenses) / last_week_expenses) * 100
+    elif this_week_expenses > 0:
+        expense_change = 100
+    
+    # Net profit this week vs last week
+    this_week_profit = this_week_revenue - this_week_expenses
+    last_week_profit = last_week_revenue - last_week_expenses
+    
+    profit_change = 0
+    if last_week_profit != 0:
+        profit_change = ((this_week_profit - last_week_profit) / abs(last_week_profit)) * 100
+    
+    # New clients this week
+    this_week_clients = await db.clients.count_documents({
+        "user_id": user.user_id,
+        "created_at": {"$gte": datetime.fromisoformat(week_ago).replace(tzinfo=timezone.utc)}
+    })
+    
+    return {
+        "this_week": {
+            "revenue": this_week_revenue,
+            "expenses": this_week_expenses,
+            "profit": this_week_profit,
+            "new_clients": this_week_clients
+        },
+        "last_week": {
+            "revenue": last_week_revenue,
+            "expenses": last_week_expenses,
+            "profit": last_week_profit
+        },
+        "changes": {
+            "revenue_change": revenue_change,
+            "expense_change": expense_change,
+            "profit_change": profit_change
+        }
+    }
+
+# ==================== INSIGHTS ====================
+
+@api_router.get("/insights")
+async def get_insights(
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    insights = []
+    
+    # Get weekly performance data
+    performance = await get_weekly_performance(authorization, session_token)
+    
+    # Revenue insights
+    if performance["changes"]["revenue_change"] != 0:
+        change = performance["changes"]["revenue_change"]
+        if abs(change) >= 5:  # Only show if significant change
             insights.append(InsightResponse(
-                type="warning" if change_pct > 0 else "success",
-                message=f"Expenses {'increased' if change_pct > 0 else 'decreased'} by {abs(change_pct):.1f}% this week",
-                action_suggestion="Review your spending categories" if change_pct > 0 else None
+                type="success" if change > 0 else "warning",
+                message=f"Revenue {'increased' if change > 0 else 'decreased'} by {abs(change):.1f}% this week",
+                action_suggestion=None if change > 0 else "Review your sales pipeline and client engagement"
             ))
+    
+    # Expense insights
+    if performance["changes"]["expense_change"] != 0:
+        change = performance["changes"]["expense_change"]
+        if abs(change) >= 10:
+            insights.append(InsightResponse(
+                type="warning" if change > 0 else "success",
+                message=f"Expenses {'increased' if change > 0 else 'decreased'} by {abs(change):.1f}% this week",
+                action_suggestion="Review your spending categories" if change > 0 else "Great job controlling costs!"
+            ))
+    
+    # Profit insight
+    if performance["this_week"]["profit"] < 0:
+        insights.append(InsightResponse(
+            type="error",
+            message=f"Your business lost ${abs(performance['this_week']['profit']):.2f} this week",
+            action_suggestion="Focus on increasing revenue or cutting unnecessary expenses"
+        ))
+    elif performance["changes"]["profit_change"] > 20:
+        insights.append(InsightResponse(
+            type="success",
+            message=f"Profit improved by {performance['changes']['profit_change']:.1f}% this week!",
+            action_suggestion="Keep up the great work!"
+        ))
+    
+    # New clients insight
+    if performance["this_week"]["new_clients"] > 0:
+        insights.append(InsightResponse(
+            type="success",
+            message=f"You acquired {performance['this_week']['new_clients']} new client(s) this week",
+            action_suggestion="Make sure to follow up with new clients for a great first impression"
+        ))
+    
+    # Get this week's data
+    today = datetime.now(timezone.utc)
+    today_str = today.strftime("%Y-%m-%d")
     
     # Check for clients needing follow-up
     clients_to_followup = await db.clients.count_documents({
