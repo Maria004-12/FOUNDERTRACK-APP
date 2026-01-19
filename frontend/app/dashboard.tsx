@@ -178,6 +178,90 @@ export default function DashboardScreen() {
           </View>
         )}
 
+        {/* Weekly Performance - CORE FEATURE */}
+        {weeklyPerformance && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>📊 This Week's Performance</Text>
+            <View style={styles.performanceCard}>
+              {weeklyPerformance.changes.revenue_change !== 0 && (
+                <View style={styles.performanceItem}>
+                  <View style={styles.performanceLeft}>
+                    <Ionicons
+                      name={weeklyPerformance.changes.revenue_change > 0 ? "trending-up" : "trending-down"}
+                      size={24}
+                      color={weeklyPerformance.changes.revenue_change > 0 ? "#10b981" : "#ef4444"}
+                    />
+                    <Text style={styles.performanceLabel}>Revenue</Text>
+                  </View>
+                  <View style={styles.performanceRight}>
+                    <Text style={[
+                      styles.performanceChange,
+                      { color: weeklyPerformance.changes.revenue_change > 0 ? "#10b981" : "#ef4444" }
+                    ]}>
+                      {weeklyPerformance.changes.revenue_change > 0 ? "+" : ""}
+                      {weeklyPerformance.changes.revenue_change.toFixed(1)}%
+                    </Text>
+                    <Text style={styles.performanceValue}>
+                      ${weeklyPerformance.this_week.revenue.toFixed(0)}
+                    </Text>
+                  </View>
+                </View>
+              )}
+
+              {weeklyPerformance.changes.expense_change !== 0 && (
+                <View style={styles.performanceItem}>
+                  <View style={styles.performanceLeft}>
+                    <Ionicons
+                      name={weeklyPerformance.changes.expense_change > 0 ? "trending-up" : "trending-down"}
+                      size={24}
+                      color={weeklyPerformance.changes.expense_change > 0 ? "#ef4444" : "#10b981"}
+                    />
+                    <Text style={styles.performanceLabel}>Expenses</Text>
+                  </View>
+                  <View style={styles.performanceRight}>
+                    <Text style={[
+                      styles.performanceChange,
+                      { color: weeklyPerformance.changes.expense_change > 0 ? "#ef4444" : "#10b981" }
+                    ]}>
+                      {weeklyPerformance.changes.expense_change > 0 ? "+" : ""}
+                      {weeklyPerformance.changes.expense_change.toFixed(1)}%
+                    </Text>
+                    <Text style={styles.performanceValue}>
+                      ${weeklyPerformance.this_week.expenses.toFixed(0)}
+                    </Text>
+                  </View>
+                </View>
+              )}
+
+              <View style={[styles.performanceItem, { borderBottomWidth: 0 }]}>
+                <View style={styles.performanceLeft}>
+                  <Ionicons
+                    name="wallet"
+                    size={24}
+                    color="#6366f1"
+                  />
+                  <Text style={styles.performanceLabel}>Net Profit</Text>
+                </View>
+                <View style={styles.performanceRight}>
+                  <Text style={[
+                    styles.performanceChange,
+                    { color: weeklyPerformance.this_week.profit >= 0 ? "#10b981" : "#ef4444" }
+                  ]}>
+                    {weeklyPerformance.this_week.profit >= 0 ? "+" : ""}
+                    ${Math.abs(weeklyPerformance.this_week.profit).toFixed(0)}
+                  </Text>
+                  {weeklyPerformance.changes.profit_change !== 0 && (
+                    <Text style={styles.performanceValue}>
+                      ({weeklyPerformance.changes.profit_change > 0 ? "+" : ""}
+                      {weeklyPerformance.changes.profit_change.toFixed(1)}%)
+                    </Text>
+                  )}
+                </View>
+              </View>
+            </View>
+          </View>
+        )}
+
         {/* Today's Metrics */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Today's Activity</Text>
