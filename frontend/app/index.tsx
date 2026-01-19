@@ -144,7 +144,7 @@ export default function LoginScreen() {
           <View style={styles.iconContainer}>
             <Ionicons name="pulse" size={60} color="#6366f1" />
           </View>
-          <Text style={styles.title}>BizPulse</Text>
+          <Text style={styles.title}>FounderTrack</Text>
           <Text style={styles.subtitle}>Track Your Business Health Daily</Text>
         </View>
 
