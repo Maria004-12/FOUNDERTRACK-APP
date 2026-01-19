@@ -185,7 +185,7 @@ export default function SupportScreen() {
             </View>
             <View style={styles.contactInfo}>
               <Text style={styles.contactTitle}>Email Support</Text>
-              <Text style={styles.contactSubtitle}>support@bizpulse.app</Text>
+              <Text style={styles.contactSubtitle}>support@foundertrack.app</Text>
               <Text style={styles.contactTime}>Response within 24 hours</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color="#9ca3af" />
