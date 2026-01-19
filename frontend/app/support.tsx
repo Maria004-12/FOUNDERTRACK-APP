@@ -48,7 +48,7 @@ export default function SupportScreen() {
       [
         {
           text: 'Email',
-          onPress: () => Linking.openURL('mailto:support@bizpulse.app?subject=BizPulse Support Request')
+          onPress: () => Linking.openURL('mailto:support@foundertrack.app?subject=FounderTrack Support Request')
         },
         {
           text: 'Cancel',
