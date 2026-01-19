@@ -1,4 +1,5 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Header, Response, Cookie
+from fastapi.responses import JSONResponse, FileResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,10 +7,10 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field
-from typing import List
+from typing import List, Optional, Dict
 import uuid
-from datetime import datetime
-
+from datetime import datetime, timezone, timedelta
+import httpx
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,40 +20,700 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
+# Create the main app
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# ==================== MODELS ====================
 
-# Define Models
-class StatusCheck(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+class User(BaseModel):
+    user_id: str
+    email: str
+    name: str
+    picture: Optional[str] = None
+    created_at: datetime
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class SessionDataResponse(BaseModel):
+    id: str
+    email: str
+    name: str
+    picture: Optional[str]
+    session_token: str
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+class Income(BaseModel):
+    user_id: str
+    amount: float
+    category: str
+    note: Optional[str] = None
+    date: str  # YYYY-MM-DD format
+    created_at: datetime
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
-    return status_obj
+class Expense(BaseModel):
+    user_id: str
+    amount: float
+    category: str
+    note: Optional[str] = None
+    date: str  # YYYY-MM-DD format
+    created_at: datetime
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    status_checks = await db.status_checks.find().to_list(1000)
-    return [StatusCheck(**status_check) for status_check in status_checks]
+class Client(BaseModel):
+    user_id: str
+    name: str
+    contact: Optional[str] = None
+    last_interaction: Optional[str] = None  # YYYY-MM-DD format
+    next_followup: Optional[str] = None  # YYYY-MM-DD format
+    payment_status: str = "pending"  # pending, paid, overdue
+    pending_amount: Optional[float] = None
+    notes: Optional[str] = None
+    created_at: datetime
 
-# Include the router in the main app
+class Goal(BaseModel):
+    user_id: str
+    month: str  # YYYY-MM format
+    revenue_target: float
+    expense_limit: float
+    customer_target: int
+    created_at: datetime
+
+class Task(BaseModel):
+    user_id: str
+    title: str
+    description: Optional[str] = None
+    assigned_to: Optional[str] = None
+    deadline: Optional[str] = None  # YYYY-MM-DD format
+    status: str = "pending"  # pending, in_progress, completed
+    priority: str = "medium"  # low, medium, high
+    created_at: datetime
+
+class DashboardResponse(BaseModel):
+    today_revenue: float
+    today_expenses: float
+    pending_payments: float
+    leads_count: int
+    overdue_tasks: int
+    cash_runway_days: int
+    status: str  # green, yellow, red
+
+class InsightResponse(BaseModel):
+    type: str  # info, warning, success, error
+    message: str
+    action_suggestion: Optional[str] = None
+
+# ==================== AUTH HELPERS ====================
+
+async def get_current_user(authorization: Optional[str] = Header(None), session_token: Optional[str] = Cookie(None)) -> Optional[User]:
+    token = None
+    
+    # Check Authorization header first
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization.replace("Bearer ", "")
+    # Fallback to cookie
+    elif session_token:
+        token = session_token
+    
+    if not token:
+        return None
+    
+    # Find session
+    session = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
+    if not session:
+        return None
+    
+    # Check expiry (handle timezone-naive datetimes)
+    expires_at = session["expires_at"]
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    
+    if expires_at <= datetime.now(timezone.utc):
+        return None
+    
+    # Get user
+    user_doc = await db.users.find_one({"user_id": session["user_id"]}, {"_id": 0})
+    if user_doc:
+        return User(**user_doc)
+    return None
+
+# ==================== AUTH ENDPOINTS ====================
+
+@api_router.post("/auth/session")
+async def exchange_session(session_id: str = Header(None, alias="X-Session-ID")):
+    if not session_id:
+        raise HTTPException(status_code=400, detail="Session ID required")
+    
+    # Call Emergent Auth API
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.get(
+                "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
+                headers={"X-Session-ID": session_id}
+            )
+            response.raise_for_status()
+            user_data = response.json()
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Failed to exchange session: {str(e)}")
+    
+    # Create SessionDataResponse from the API response
+    session_data = SessionDataResponse(**user_data)
+    
+    # Check if user exists
+    existing_user = await db.users.find_one({"email": session_data.email}, {"_id": 0})
+    
+    if not existing_user:
+        # Create new user
+        user_id = f"user_{uuid.uuid4().hex[:12]}"
+        await db.users.insert_one({
+            "user_id": user_id,
+            "email": session_data.email,
+            "name": session_data.name,
+            "picture": session_data.picture,
+            "created_at": datetime.now(timezone.utc)
+        })
+    else:
+        user_id = existing_user["user_id"]
+    
+    # Store session
+    await db.user_sessions.insert_one({
+        "user_id": user_id,
+        "session_token": session_data.session_token,
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
+        "created_at": datetime.now(timezone.utc)
+    })
+    
+    # Return response with cookie
+    response = JSONResponse(content={
+        "user_id": user_id,
+        "email": session_data.email,
+        "name": session_data.name,
+        "picture": session_data.picture,
+        "session_token": session_data.session_token
+    })
+    
+    response.set_cookie(
+        key="session_token",
+        value=session_data.session_token,
+        httponly=True,
+        secure=True,
+        samesite="none",
+        max_age=7*24*60*60,
+        path="/"
+    )
+    
+    return response
+
+@api_router.get("/auth/me")
+async def get_me(authorization: Optional[str] = Header(None), session_token: Optional[str] = Cookie(None)):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return user
+
+@api_router.post("/auth/logout")
+async def logout(authorization: Optional[str] = Header(None), session_token: Optional[str] = Cookie(None)):
+    token = None
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization.replace("Bearer ", "")
+    elif session_token:
+        token = session_token
+    
+    if token:
+        await db.user_sessions.delete_one({"session_token": token})
+    
+    response = JSONResponse(content={"message": "Logged out"})
+    response.delete_cookie("session_token")
+    return response
+
+# ==================== DASHBOARD ====================
+
+@api_router.get("/dashboard", response_model=DashboardResponse)
+async def get_dashboard(authorization: Optional[str] = Header(None), session_token: Optional[str] = Cookie(None)):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    # Today's revenue
+    income_cursor = db.income.find({"user_id": user.user_id, "date": today}, {"_id": 0})
+    today_revenue = sum([inc["amount"] async for inc in income_cursor])
+    
+    # Today's expenses
+    expense_cursor = db.expenses.find({"user_id": user.user_id, "date": today}, {"_id": 0})
+    today_expenses = sum([exp["amount"] async for exp in expense_cursor])
+    
+    # Pending payments
+    clients_cursor = db.clients.find({"user_id": user.user_id, "payment_status": "pending"}, {"_id": 0})
+    pending_payments = sum([client.get("pending_amount", 0) async for client in clients_cursor if client.get("pending_amount")])
+    
+    # Leads count (clients without last interaction)
+    leads_count = await db.clients.count_documents({"user_id": user.user_id, "last_interaction": None})
+    
+    # Overdue tasks
+    overdue_tasks = await db.tasks.count_documents({
+        "user_id": user.user_id,
+        "status": {"$ne": "completed"},
+        "deadline": {"$lt": today}
+    })
+    
+    # Calculate cash runway (simplified: total income - total expenses / average daily expenses)
+    all_income_cursor = db.income.find({"user_id": user.user_id}, {"_id": 0})
+    total_income = sum([inc["amount"] async for inc in all_income_cursor])
+    
+    all_expense_cursor = db.expenses.find({"user_id": user.user_id}, {"_id": 0})
+    total_expenses = sum([exp["amount"] async for exp in all_expense_cursor])
+    
+    # Get expense count for average calculation
+    expense_count = await db.expenses.count_documents({"user_id": user.user_id})
+    avg_daily_expense = total_expenses / max(expense_count, 1)
+    
+    cash_on_hand = total_income - total_expenses
+    cash_runway_days = int(cash_on_hand / max(avg_daily_expense, 1)) if avg_daily_expense > 0 else 999
+    
+    # Determine status (green/yellow/red)
+    status = "green"
+    if cash_runway_days < 30 or overdue_tasks > 5:
+        status = "red"
+    elif cash_runway_days < 60 or overdue_tasks > 2:
+        status = "yellow"
+    
+    return DashboardResponse(
+        today_revenue=today_revenue,
+        today_expenses=today_expenses,
+        pending_payments=pending_payments,
+        leads_count=leads_count,
+        overdue_tasks=overdue_tasks,
+        cash_runway_days=cash_runway_days,
+        status=status
+    )
+
+# ==================== INCOME ENDPOINTS ====================
+
+@api_router.post("/income")
+async def create_income(
+    amount: float,
+    category: str,
+    note: Optional[str] = None,
+    date: Optional[str] = None,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    if date is None:
+        date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    income = Income(
+        user_id=user.user_id,
+        amount=amount,
+        category=category,
+        note=note,
+        date=date,
+        created_at=datetime.now(timezone.utc)
+    )
+    
+    await db.income.insert_one(income.dict())
+    return {"message": "Income added", "income": income.dict()}
+
+@api_router.get("/income")
+async def get_income(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    query = {"user_id": user.user_id}
+    if start_date and end_date:
+        query["date"] = {"$gte": start_date, "$lte": end_date}
+    
+    income_list = await db.income.find(query, {"_id": 0}).sort("date", -1).to_list(1000)
+    return {"income": income_list}
+
+# ==================== EXPENSE ENDPOINTS ====================
+
+@api_router.post("/expenses")
+async def create_expense(
+    amount: float,
+    category: str,
+    note: Optional[str] = None,
+    date: Optional[str] = None,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    if date is None:
+        date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    expense = Expense(
+        user_id=user.user_id,
+        amount=amount,
+        category=category,
+        note=note,
+        date=date,
+        created_at=datetime.now(timezone.utc)
+    )
+    
+    await db.expenses.insert_one(expense.dict())
+    return {"message": "Expense added", "expense": expense.dict()}
+
+@api_router.get("/expenses")
+async def get_expenses(
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    query = {"user_id": user.user_id}
+    if start_date and end_date:
+        query["date"] = {"$gte": start_date, "$lte": end_date}
+    
+    expense_list = await db.expenses.find(query, {"_id": 0}).sort("date", -1).to_list(1000)
+    return {"expenses": expense_list}
+
+# ==================== CLIENT ENDPOINTS ====================
+
+@api_router.post("/clients")
+async def create_client(
+    name: str,
+    contact: Optional[str] = None,
+    payment_status: str = "pending",
+    pending_amount: Optional[float] = None,
+    notes: Optional[str] = None,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    client = Client(
+        user_id=user.user_id,
+        name=name,
+        contact=contact,
+        payment_status=payment_status,
+        pending_amount=pending_amount,
+        notes=notes,
+        created_at=datetime.now(timezone.utc)
+    )
+    
+    result = await db.clients.insert_one(client.dict())
+    return {"message": "Client added", "client": client.dict()}
+
+@api_router.get("/clients")
+async def get_clients(
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    clients = await db.clients.find({"user_id": user.user_id}, {"_id": 0}).to_list(1000)
+    return {"clients": clients}
+
+@api_router.put("/clients/{client_id}")
+async def update_client(
+    client_id: str,
+    name: Optional[str] = None,
+    contact: Optional[str] = None,
+    last_interaction: Optional[str] = None,
+    next_followup: Optional[str] = None,
+    payment_status: Optional[str] = None,
+    pending_amount: Optional[float] = None,
+    notes: Optional[str] = None,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    update_data = {}
+    if name is not None:
+        update_data["name"] = name
+    if contact is not None:
+        update_data["contact"] = contact
+    if last_interaction is not None:
+        update_data["last_interaction"] = last_interaction
+    if next_followup is not None:
+        update_data["next_followup"] = next_followup
+    if payment_status is not None:
+        update_data["payment_status"] = payment_status
+    if pending_amount is not None:
+        update_data["pending_amount"] = pending_amount
+    if notes is not None:
+        update_data["notes"] = notes
+    
+    await db.clients.update_one(
+        {"user_id": user.user_id, "created_at": {"$exists": True}},
+        {"$set": update_data}
+    )
+    
+    return {"message": "Client updated"}
+
+# ==================== GOAL ENDPOINTS ====================
+
+@api_router.post("/goals")
+async def create_goal(
+    month: str,
+    revenue_target: float,
+    expense_limit: float,
+    customer_target: int,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    # Check if goal exists for this month
+    existing = await db.goals.find_one({"user_id": user.user_id, "month": month}, {"_id": 0})
+    if existing:
+        # Update existing goal
+        await db.goals.update_one(
+            {"user_id": user.user_id, "month": month},
+            {"$set": {
+                "revenue_target": revenue_target,
+                "expense_limit": expense_limit,
+                "customer_target": customer_target
+            }}
+        )
+        return {"message": "Goal updated"}
+    
+    goal = Goal(
+        user_id=user.user_id,
+        month=month,
+        revenue_target=revenue_target,
+        expense_limit=expense_limit,
+        customer_target=customer_target,
+        created_at=datetime.now(timezone.utc)
+    )
+    
+    await db.goals.insert_one(goal.dict())
+    return {"message": "Goal created", "goal": goal.dict()}
+
+@api_router.get("/goals/{month}")
+async def get_goal(
+    month: str,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    goal = await db.goals.find_one({"user_id": user.user_id, "month": month}, {"_id": 0})
+    if not goal:
+        return {"goal": None}
+    
+    # Calculate actuals
+    start_date = f"{month}-01"
+    # Get last day of month
+    year, month_num = month.split("-")
+    if int(month_num) == 12:
+        end_date = f"{int(year)+1}-01-01"
+    else:
+        end_date = f"{year}-{int(month_num)+1:02d}-01"
+    
+    # Revenue actual
+    income_cursor = db.income.find({
+        "user_id": user.user_id,
+        "date": {"$gte": start_date, "$lt": end_date}
+    }, {"_id": 0})
+    revenue_actual = sum([inc["amount"] async for inc in income_cursor])
+    
+    # Expense actual
+    expense_cursor = db.expenses.find({
+        "user_id": user.user_id,
+        "date": {"$gte": start_date, "$lt": end_date}
+    }, {"_id": 0})
+    expense_actual = sum([exp["amount"] async for exp in expense_cursor])
+    
+    # Customer actual (clients with interaction in this month)
+    customer_actual = await db.clients.count_documents({
+        "user_id": user.user_id,
+        "created_at": {"$gte": datetime.fromisoformat(start_date).replace(tzinfo=timezone.utc)}
+    })
+    
+    return {
+        "goal": goal,
+        "actuals": {
+            "revenue": revenue_actual,
+            "expenses": expense_actual,
+            "customers": customer_actual
+        }
+    }
+
+# ==================== TASK ENDPOINTS ====================
+
+@api_router.post("/tasks")
+async def create_task(
+    title: str,
+    description: Optional[str] = None,
+    assigned_to: Optional[str] = None,
+    deadline: Optional[str] = None,
+    priority: str = "medium",
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    task = Task(
+        user_id=user.user_id,
+        title=title,
+        description=description,
+        assigned_to=assigned_to,
+        deadline=deadline,
+        priority=priority,
+        created_at=datetime.now(timezone.utc)
+    )
+    
+    await db.tasks.insert_one(task.dict())
+    return {"message": "Task created", "task": task.dict()}
+
+@api_router.get("/tasks")
+async def get_tasks(
+    status: Optional[str] = None,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    query = {"user_id": user.user_id}
+    if status:
+        query["status"] = status
+    
+    tasks = await db.tasks.find(query, {"_id": 0}).sort("deadline", 1).to_list(1000)
+    return {"tasks": tasks}
+
+@api_router.put("/tasks/{task_id}")
+async def update_task(
+    task_id: str,
+    status: Optional[str] = None,
+    title: Optional[str] = None,
+    description: Optional[str] = None,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    update_data = {}
+    if status:
+        update_data["status"] = status
+    if title:
+        update_data["title"] = title
+    if description:
+        update_data["description"] = description
+    
+    await db.tasks.update_one(
+        {"user_id": user.user_id, "created_at": {"$exists": True}},
+        {"$set": update_data}
+    )
+    
+    return {"message": "Task updated"}
+
+# ==================== INSIGHTS ====================
+
+@api_router.get("/insights")
+async def get_insights(
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    insights = []
+    
+    # Get this week's data
+    today = datetime.now(timezone.utc)
+    week_ago = (today - timedelta(days=7)).strftime("%Y-%m-%d")
+    today_str = today.strftime("%Y-%m-%d")
+    
+    # Previous week
+    two_weeks_ago = (today - timedelta(days=14)).strftime("%Y-%m-%d")
+    
+    # This week's expenses
+    this_week_expenses_cursor = db.expenses.find({
+        "user_id": user.user_id,
+        "date": {"$gte": week_ago, "$lte": today_str}
+    }, {"_id": 0})
+    this_week_expenses = sum([exp["amount"] async for exp in this_week_expenses_cursor])
+    
+    # Last week's expenses
+    last_week_expenses_cursor = db.expenses.find({
+        "user_id": user.user_id,
+        "date": {"$gte": two_weeks_ago, "$lt": week_ago}
+    }, {"_id": 0})
+    last_week_expenses = sum([exp["amount"] async for exp in last_week_expenses_cursor])
+    
+    # Expense change insight
+    if last_week_expenses > 0:
+        change_pct = ((this_week_expenses - last_week_expenses) / last_week_expenses) * 100
+        if abs(change_pct) > 10:
+            insights.append(InsightResponse(
+                type="warning" if change_pct > 0 else "success",
+                message=f"Expenses {'increased' if change_pct > 0 else 'decreased'} by {abs(change_pct):.1f}% this week",
+                action_suggestion="Review your spending categories" if change_pct > 0 else None
+            ))
+    
+    # Check for clients needing follow-up
+    clients_to_followup = await db.clients.count_documents({
+        "user_id": user.user_id,
+        "next_followup": {"$lte": today_str},
+        "payment_status": "pending"
+    })
+    
+    if clients_to_followup > 0:
+        insights.append(InsightResponse(
+            type="info",
+            message=f"You have {clients_to_followup} client(s) to follow up with",
+            action_suggestion="Check your client list and reach out to pending clients"
+        ))
+    
+    # Check overdue tasks
+    overdue_count = await db.tasks.count_documents({
+        "user_id": user.user_id,
+        "deadline": {"$lt": today_str},
+        "status": {"$ne": "completed"}
+    })
+    
+    if overdue_count > 0:
+        insights.append(InsightResponse(
+            type="error",
+            message=f"{overdue_count} task(s) are overdue",
+            action_suggestion="Prioritize completing overdue tasks or reschedule them"
+        ))
+    
+    # Cash runway warning
+    dashboard = await get_dashboard(authorization, session_token)
+    if dashboard.cash_runway_days < 30:
+        insights.append(InsightResponse(
+            type="error",
+            message=f"Low cash runway: {dashboard.cash_runway_days} days remaining",
+            action_suggestion="Focus on collecting pending payments and reducing expenses"
+        ))
+    
+    return {"insights": [ins.dict() for ins in insights]}
+
+# Include router
 app.include_router(api_router)
 
 app.add_middleware(
@@ -63,7 +724,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
