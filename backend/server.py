@@ -99,6 +99,13 @@ class InsightResponse(BaseModel):
     message: str
     action_suggestion: Optional[str] = None
 
+# ==================== HEALTH CHECK ====================
+
+# Add health check endpoint
+@api_router.get("/")
+async def root():
+    return {"status": "ok", "message": "BizPulse API"}
+
 # ==================== AUTH HELPERS ====================
 
 async def get_current_user(authorization: Optional[str] = Header(None), session_token: Optional[str] = Cookie(None)) -> Optional[User]:
