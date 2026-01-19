@@ -378,6 +378,14 @@ export default function DashboardScreen() {
             </View>
             <Ionicons name="chevron-forward" size={20} color="#9ca3af" />
           </TouchableOpacity>
+
+          <TouchableOpacity style={styles.listCard} onPress={() => router.push('/support')}>
+            <View style={styles.listCardLeft}>
+              <Ionicons name="help-circle-outline" size={24} color="#10b981" />
+              <Text style={styles.listCardTitle}>Support & Help</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#9ca3af" />
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </SafeAreaView>
