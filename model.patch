@@ -1,18 +1,23 @@
-diff --git a/backend/server.py b/backend/server.py
-index b1dbeb6..ec17ea4 100644
---- a/backend/server.py
-+++ b/backend/server.py
-@@ -99,6 +99,13 @@ class InsightResponse(BaseModel):
-     message: str
-     action_suggestion: Optional[str] = None
- 
-+# ==================== HEALTH CHECK ====================
-+
-+# Add health check endpoint
-+@api_router.get("/")
-+async def root():
-+    return {"status": "ok", "message": "BizPulse API"}
-+
- # ==================== AUTH HELPERS ====================
- 
- async def get_current_user(authorization: Optional[str] = Header(None), session_token: Optional[str] = Cookie(None)) -> Optional[User]:
+diff --git a/model.patch b/model.patch
+index 414e791..e69de29 100644
+--- a/model.patch
++++ b/model.patch
+@@ -1,18 +0,0 @@
+-diff --git a/backend/server.py b/backend/server.py
+-index b1dbeb6..ec17ea4 100644
+---- a/backend/server.py
+-+++ b/backend/server.py
+-@@ -99,6 +99,13 @@ class InsightResponse(BaseModel):
+-     message: str
+-     action_suggestion: Optional[str] = None
+- 
+-+# ==================== HEALTH CHECK ====================
+-+
+-+# Add health check endpoint
+-+@api_router.get("/")
+-+async def root():
+-+    return {"status": "ok", "message": "BizPulse API"}
+-+
+- # ==================== AUTH HELPERS ====================
+- 
+- async def get_current_user(authorization: Optional[str] = Header(None), session_token: Optional[str] = Cookie(None)) -> Optional[User]:
