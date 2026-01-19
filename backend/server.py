@@ -104,7 +104,7 @@ class InsightResponse(BaseModel):
 # Add health check endpoint
 @api_router.get("/")
 async def root():
-    return {"status": "ok", "message": "BizPulse API"}
+    return {"status": "ok", "message": "FounderTrack API"}
 
 # ==================== AUTH HELPERS ====================
 
