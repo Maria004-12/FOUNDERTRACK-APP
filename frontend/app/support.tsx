@@ -72,7 +72,7 @@ export default function SupportScreen() {
       
       Alert.alert(
         'Thank You!',
-        'Your feedback has been received. We appreciate your input and will use it to improve BizPulse.',
+        'Your feedback has been received. We appreciate your input and will use it to improve FounderTrack.',
         [{ text: 'OK', onPress: () => setFeedbackText('') }]
       );
     } catch (error) {
