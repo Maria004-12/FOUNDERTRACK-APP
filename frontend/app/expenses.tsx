@@ -154,16 +154,22 @@ export default function ExpensesScreen() {
             </View>
 
             <View style={styles.form}>
-              <Text style={styles.label}>Amount *</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="0.00"
-                keyboardType="decimal-pad"
-                value={amount}
-                onChangeText={setAmount}
-              />
+              <Text style={styles.stepIndicator}>Step 1 of 3</Text>
+              <Text style={styles.label}>💸 How much did you spend?</Text>
+              <View style={styles.amountInputContainer}>
+                <Text style={styles.currencySymbol}>$</Text>
+                <TextInput
+                  style={styles.amountInput}
+                  placeholder="0"
+                  keyboardType="decimal-pad"
+                  value={amount}
+                  onChangeText={setAmount}
+                  autoFocus
+                />
+              </View>
 
-              <Text style={styles.label}>Category</Text>
+              <Text style={styles.stepIndicator}>Step 2 of 3</Text>
+              <Text style={styles.label}>🏷️ What category is this expense?</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryList}>
                 {CATEGORIES.map(cat => (
                   <TouchableOpacity
@@ -184,10 +190,11 @@ export default function ExpensesScreen() {
                 ))}
               </ScrollView>
 
-              <Text style={styles.label}>Note (Optional)</Text>
+              <Text style={styles.stepIndicator}>Step 3 of 3 (Optional)</Text>
+              <Text style={styles.label}>📝 Add details (optional)</Text>
               <TextInput
                 style={[styles.input, styles.textArea]}
-                placeholder="Add a note..."
+                placeholder="e.g., Vendor name, receipt number, purpose..."
                 value={note}
                 onChangeText={setNote}
                 multiline
