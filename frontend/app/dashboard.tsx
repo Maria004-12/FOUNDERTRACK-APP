@@ -69,21 +69,34 @@ export default function DashboardScreen() {
         return;
       }
 
-      const response = await fetch(`${BACKEND_URL}/api/dashboard`, {
+      // Fetch dashboard data
+      const dashboardResponse = await fetch(`${BACKEND_URL}/api/dashboard`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
       });
 
-      if (response.status === 401) {
+      if (dashboardResponse.status === 401) {
         await AsyncStorage.removeItem('session_token');
         router.replace('/');
         return;
       }
 
-      if (response.ok) {
-        const data = await response.json();
+      if (dashboardResponse.ok) {
+        const data = await dashboardResponse.json();
         setDashboard(data);
+      }
+
+      // Fetch weekly performance
+      const performanceResponse = await fetch(`${BACKEND_URL}/api/weekly-performance`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (performanceResponse.ok) {
+        const performanceData = await performanceResponse.json();
+        setWeeklyPerformance(performanceData);
       }
     } catch (error) {
       console.error('Dashboard fetch error:', error);
