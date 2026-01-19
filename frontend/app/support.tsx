@@ -242,7 +242,7 @@ export default function SupportScreen() {
             <View style={styles.thankYouCard}>
               <Ionicons name="heart" size={24} color="#ef4444" />
               <Text style={styles.thankYouText}>
-                Thank you for helping us build a better BizPulse!
+                Thank you for helping us build a better FounderTrack!
               </Text>
             </View>
           </ScrollView>
