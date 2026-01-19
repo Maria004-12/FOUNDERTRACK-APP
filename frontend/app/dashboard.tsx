@@ -17,9 +17,29 @@ interface DashboardData {
   status: string;
 }
 
+interface WeeklyPerformance {
+  this_week: {
+    revenue: number;
+    expenses: number;
+    profit: number;
+    new_clients: number;
+  };
+  last_week: {
+    revenue: number;
+    expenses: number;
+    profit: number;
+  };
+  changes: {
+    revenue_change: number;
+    expense_change: number;
+    profit_change: number;
+  };
+}
+
 export default function DashboardScreen() {
   const router = useRouter();
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [weeklyPerformance, setWeeklyPerformance] = useState<WeeklyPerformance | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [userName, setUserName] = useState('User');
