@@ -1,0 +1,427 @@
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator } from 'react-native';
+import { useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+
+interface DashboardData {
+  today_revenue: number;
+  today_expenses: number;
+  pending_payments: number;
+  leads_count: number;
+  overdue_tasks: number;
+  cash_runway_days: number;
+  status: string;
+}
+
+export default function DashboardScreen() {
+  const router = useRouter();
+  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [userName, setUserName] = useState('User');
+
+  useEffect(() => {
+    loadUserName();
+    fetchDashboard();
+  }, []);
+
+  const loadUserName = async () => {
+    try {
+      const userData = await AsyncStorage.getItem('user_data');
+      if (userData) {
+        const user = JSON.parse(userData);
+        setUserName(user.name || 'User');
+      }
+    } catch (error) {
+      console.error('Load user error:', error);
+    }
+  };
+
+  const fetchDashboard = async () => {
+    try {
+      const token = await AsyncStorage.getItem('session_token');
+      if (!token) {
+        router.replace('/');
+        return;
+      }
+
+      const response = await fetch(`${BACKEND_URL}/api/dashboard`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (response.status === 401) {
+        await AsyncStorage.removeItem('session_token');
+        router.replace('/');
+        return;
+      }
+
+      if (response.ok) {
+        const data = await response.json();
+        setDashboard(data);
+      }
+    } catch (error) {
+      console.error('Dashboard fetch error:', error);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    fetchDashboard();
+  };
+
+  const handleLogout = async () => {
+    try {
+      const token = await AsyncStorage.getItem('session_token');
+      if (token) {
+        await fetch(`${BACKEND_URL}/api/auth/logout`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+      }
+      await AsyncStorage.removeItem('session_token');
+      await AsyncStorage.removeItem('user_data');
+      router.replace('/');
+    } catch (error) {
+      console.error('Logout error:', error);
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'green': return '#10b981';
+      case 'yellow': return '#f59e0b';
+      case 'red': return '#ef4444';
+      default: return '#6b7280';
+    }
+  };
+
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#6366f1" />
+      </View>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ScrollView
+        style={styles.scrollView}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#6366f1']} />
+        }
+      >
+        {/* Header */}
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.greeting}>Hello, {userName}</Text>
+            <Text style={styles.subtitle}>Here's your business pulse</Text>
+          </View>
+          <TouchableOpacity onPress={handleLogout} style={styles.logoutButton}>
+            <Ionicons name="log-out-outline" size={24} color="#6b7280" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Status Indicator */}
+        {dashboard && (
+          <View style={[styles.statusCard, { borderLeftColor: getStatusColor(dashboard.status) }]}>
+            <View style={styles.statusHeader}>
+              <View style={[styles.statusDot, { backgroundColor: getStatusColor(dashboard.status) }]} />
+              <Text style={styles.statusText}>
+                Business Health: {dashboard.status === 'green' ? 'Good' : dashboard.status === 'yellow' ? 'Attention Needed' : 'Critical'}
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {/* Today's Metrics */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Today's Activity</Text>
+          <View style={styles.metricsGrid}>
+            <View style={[styles.metricCard, { backgroundColor: '#ecfdf5' }]}>
+              <Ionicons name="trending-up" size={24} color="#10b981" />
+              <Text style={styles.metricValue}>${dashboard?.today_revenue.toFixed(2) || '0.00'}</Text>
+              <Text style={styles.metricLabel}>Revenue</Text>
+            </View>
+            <View style={[styles.metricCard, { backgroundColor: '#fef2f2' }]}>
+              <Ionicons name="trending-down" size={24} color="#ef4444" />
+              <Text style={styles.metricValue}>${dashboard?.today_expenses.toFixed(2) || '0.00'}</Text>
+              <Text style={styles.metricLabel}>Expenses</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Key Metrics */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Key Metrics</Text>
+          <TouchableOpacity style={styles.listCard} onPress={() => router.push('/clients')}>
+            <View style={styles.listCardLeft}>
+              <Ionicons name="cash-outline" size={24} color="#f59e0b" />
+              <View style={styles.listCardText}>
+                <Text style={styles.listCardTitle}>Pending Payments</Text>
+                <Text style={styles.listCardSubtitle}>${dashboard?.pending_payments.toFixed(2) || '0.00'}</Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#9ca3af" />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.listCard} onPress={() => router.push('/clients')}>
+            <View style={styles.listCardLeft}>
+              <Ionicons name="people-outline" size={24} color="#6366f1" />
+              <View style={styles.listCardText}>
+                <Text style={styles.listCardTitle}>Active Leads</Text>
+                <Text style={styles.listCardSubtitle}>{dashboard?.leads_count || 0} leads in pipeline</Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#9ca3af" />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.listCard} onPress={() => router.push('/tasks')}>
+            <View style={styles.listCardLeft}>
+              <Ionicons name="alert-circle-outline" size={24} color="#ef4444" />
+              <View style={styles.listCardText}>
+                <Text style={styles.listCardTitle}>Overdue Tasks</Text>
+                <Text style={styles.listCardSubtitle}>{dashboard?.overdue_tasks || 0} tasks need attention</Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#9ca3af" />
+          </TouchableOpacity>
+
+          <View style={[styles.listCard, { backgroundColor: dashboard && dashboard.cash_runway_days < 30 ? '#fef2f2' : '#f0fdf4' }]}>
+            <View style={styles.listCardLeft}>
+              <Ionicons name="calendar-outline" size={24} color={dashboard && dashboard.cash_runway_days < 30 ? '#ef4444' : '#10b981'} />
+              <View style={styles.listCardText}>
+                <Text style={styles.listCardTitle}>Cash Runway</Text>
+                <Text style={styles.listCardSubtitle}>{dashboard?.cash_runway_days || 0} days remaining</Text>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* Quick Actions */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Quick Actions</Text>
+          <View style={styles.actionsGrid}>
+            <TouchableOpacity style={styles.actionCard} onPress={() => router.push('/income')}>
+              <View style={[styles.actionIcon, { backgroundColor: '#ecfdf5' }]}>
+                <Ionicons name="add-circle" size={28} color="#10b981" />
+              </View>
+              <Text style={styles.actionText}>Add Income</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.actionCard} onPress={() => router.push('/expenses')}>
+              <View style={[styles.actionIcon, { backgroundColor: '#fef2f2' }]}>
+                <Ionicons name="remove-circle" size={28} color="#ef4444" />
+              </View>
+              <Text style={styles.actionText}>Add Expense</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.actionCard} onPress={() => router.push('/clients')}>
+              <View style={[styles.actionIcon, { backgroundColor: '#eff6ff' }]}>
+                <Ionicons name="person-add" size={28} color="#3b82f6" />
+              </View>
+              <Text style={styles.actionText}>New Client</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.actionCard} onPress={() => router.push('/tasks')}>
+              <View style={[styles.actionIcon, { backgroundColor: '#fef3c7' }]}>
+                <Ionicons name="checkbox" size={28} color="#f59e0b" />
+              </View>
+              <Text style={styles.actionText}>Add Task</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* More Features */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>More Features</Text>
+          <TouchableOpacity style={styles.listCard} onPress={() => router.push('/goals')}>
+            <View style={styles.listCardLeft}>
+              <Ionicons name="trophy-outline" size={24} color="#8b5cf6" />
+              <Text style={styles.listCardTitle}>Goals & Progress</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#9ca3af" />
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.listCard} onPress={() => router.push('/insights')}>
+            <View style={styles.listCardLeft}>
+              <Ionicons name="bulb-outline" size={24} color="#f59e0b" />
+              <Text style={styles.listCardTitle}>Smart Insights</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#9ca3af" />
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#f9fafb',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f9fafb',
+  },
+  scrollView: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    backgroundColor: '#fff',
+  },
+  greeting: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#111827',
+  },
+  subtitle: {
+    fontSize: 14,
+    color: '#6b7280',
+    marginTop: 4,
+  },
+  logoutButton: {
+    padding: 8,
+  },
+  statusCard: {
+    backgroundColor: '#fff',
+    margin: 16,
+    padding: 16,
+    borderRadius: 12,
+    borderLeftWidth: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  statusHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  statusDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    marginRight: 8,
+  },
+  statusText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#374151',
+  },
+  section: {
+    marginTop: 8,
+    marginBottom: 16,
+    paddingHorizontal: 16,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 12,
+  },
+  metricsGrid: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  metricCard: {
+    flex: 1,
+    padding: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  metricValue: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#111827',
+    marginTop: 8,
+  },
+  metricLabel: {
+    fontSize: 14,
+    color: '#6b7280',
+    marginTop: 4,
+  },
+  listCard: {
+    backgroundColor: '#fff',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 8,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  listCardLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  listCardText: {
+    marginLeft: 12,
+    flex: 1,
+  },
+  listCardTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  listCardSubtitle: {
+    fontSize: 14,
+    color: '#6b7280',
+    marginTop: 2,
+  },
+  actionsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  actionCard: {
+    width: '48%',
+    backgroundColor: '#fff',
+    padding: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  actionIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  actionText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#374151',
+    textAlign: 'center',
+  },
+});
