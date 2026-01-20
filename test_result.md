@@ -117,6 +117,45 @@ backend:
         agent: "main"
         comment: "Implemented Emergent Google OAuth with session management, user creation, and secure cookie handling"
   
+  - task: "Voice Assistant - Command Parsing"
+    implemented: true
+    working: NA
+    file: "server.py"
+    stuck_count: 1
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: NA
+        agent: "main"
+        comment: "Fixed voice assistant endpoint at /api/voice/parse. Uses OpenAI GPT-4o-mini to parse natural language commands into structured data. Supports intents: add_income, add_expense, schedule_meeting, set_reminder, add_task, add_client, send_email"
+      - working: false
+        agent: "user"
+        comment: "User reported voice feature was broken - errors on stop recording, wanted Hey Siri-like assistant"
+
+  - task: "Meetings API Endpoints"
+    implemented: true
+    working: NA
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: NA
+        agent: "main"
+        comment: "Added POST/GET/PUT endpoints for /api/meetings to support voice-created meetings"
+
+  - task: "Reminders API Endpoints"
+    implemented: true
+    working: NA
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: NA
+        agent: "main"
+        comment: "Added POST/GET/PUT endpoints for /api/reminders to support voice-created reminders"
+  
   - task: "Dashboard API endpoint"
     implemented: true
     working: NA
