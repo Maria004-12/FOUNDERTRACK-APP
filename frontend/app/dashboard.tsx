@@ -375,6 +375,15 @@ export default function DashboardScreen() {
         {/* More Features */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>More Features</Text>
+          
+          <TouchableOpacity style={styles.listCard} onPress={() => router.push('/reminders')}>
+            <View style={styles.listCardLeft}>
+              <Ionicons name="alarm" size={24} color="#ef4444" />
+              <Text style={styles.listCardTitle}>Reminders & Alarms</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#9ca3af" />
+          </TouchableOpacity>
+          
           <TouchableOpacity style={styles.listCard} onPress={() => router.push('/employees')}>
             <View style={styles.listCardLeft}>
               <Ionicons name="people" size={24} color="#3b82f6" />
