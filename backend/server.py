@@ -1135,7 +1135,19 @@ Examples:
 → {{"intent": "add_expense", "type": "expense", "amount": 5000, "category": "Marketing", "description": "marketing expense", "date": "{today}", "confidence": 0.95}}
 
 "Received 20000 from Client A"
-→ {{"intent": "add_income", "type": "income", "amount": 20000, "client_name": "Client A", "description": "Payment from Client A", "date": "{today}", "confidence": 0.95}}"""
+→ {{"intent": "add_income", "type": "income", "amount": 20000, "client_name": "Client A", "description": "Payment from Client A", "date": "{today}", "confidence": 0.95}}
+
+"Mark review reports task as done"
+→ {{"intent": "complete_task", "type": "task", "task_name": "review reports", "description": "review reports", "confidence": 0.9}}
+
+"Complete the follow up task"
+→ {{"intent": "complete_task", "type": "task", "task_name": "follow up", "description": "follow up", "confidence": 0.9}}
+
+"Delete the meeting prep task"
+→ {{"intent": "delete_task", "type": "task", "task_name": "meeting prep", "description": "meeting prep", "confidence": 0.9}}
+
+"Remove task read books"
+→ {{"intent": "delete_task", "type": "task", "task_name": "read books", "description": "read books", "confidence": 0.9}}"""
         
         # Initialize LlmChat with Emergent key
         chat = LlmChat(
