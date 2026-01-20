@@ -1088,13 +1088,16 @@ Supported intents:
 - schedule_meeting / meeting / schedule: Schedule a meeting
 - set_reminder / remind: Set a reminder
 - send_email / email: Send an email
-- add_task / task: Create a task
+- add_task / task / create task: Create a task
+- complete_task / done / finished / mark complete: Mark a task as completed
+- delete_task / remove task / cancel task: Delete a task
 
 Extract from natural speech:
 - intent (string - the action to perform)
 - amount (number - for financial transactions)
 - category (string - for income/expense)
-- description (string - context and details)
+- description (string - context and details, or task name for complete/delete)
+- task_name (string - name of task to complete or delete)
 - client_name (string - person/company name)
 - recipient_email (string - email address)
 - email_subject (string - email subject line)
@@ -1105,11 +1108,12 @@ Extract from natural speech:
 
 Return ONLY valid JSON:
 {{
-  "intent": "add_income" | "add_expense" | "schedule_meeting" | "set_reminder" | "send_email" | "add_task" | "add_client",
+  "intent": "add_income" | "add_expense" | "schedule_meeting" | "set_reminder" | "send_email" | "add_task" | "add_client" | "complete_task" | "delete_task",
   "type": "income" | "expense" | "meeting" | "reminder" | "email" | "task" | "client",
   "amount": number or null,
   "category": "category" or null,
   "description": "description" or null,
+  "task_name": "task name to complete or delete" or null,
   "client_name": "name" or null,
   "recipient_email": "email" or null,
   "email_subject": "subject" or null,
