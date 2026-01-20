@@ -666,26 +666,16 @@ class BizPulseAPITester:
             print("✅ Test data cleaned up")
     
     async def run_all_tests(self):
-        """Run all tests"""
-        print("🚀 Starting BizPulse Backend API Tests...")
+        """Run voice parsing tests only as requested"""
+        print("🚀 Starting BizPulse Voice Parsing Tests...")
         print(f"🔗 Backend URL: {BACKEND_URL}")
+        print("🎯 FOCUS: Testing /api/voice/parse endpoint only")
         
         try:
             await self.setup_test_user()
             
-            # Run all tests - PRIORITIZE VOICE ASSISTANT
-            await self.test_health_check()
-            await self.test_auth_endpoints()
+            # Run ONLY voice assistant tests as requested
             await self.test_voice_assistant_endpoints()  # PRIMARY FOCUS
-            await self.test_meetings_endpoints()         # PRIMARY FOCUS
-            await self.test_reminders_endpoints()        # PRIMARY FOCUS
-            await self.test_dashboard_api()
-            await self.test_income_endpoints()
-            await self.test_expense_endpoints()
-            await self.test_client_endpoints()
-            await self.test_goal_endpoints()
-            await self.test_task_endpoints()
-            await self.test_insights_endpoint()
             
         finally:
             self.cleanup()
@@ -694,22 +684,32 @@ class BizPulseAPITester:
         
         # Print summary
         print("\n" + "="*60)
-        print("📊 TEST SUMMARY")
+        print("📊 VOICE PARSING TEST SUMMARY")
         print("="*60)
         
         passed = sum(1 for result in self.test_results if result["success"])
         total = len(self.test_results)
         
-        print(f"Total Tests: {total}")
+        print(f"Total Voice Tests: {total}")
         print(f"Passed: {passed}")
         print(f"Failed: {total - passed}")
-        print(f"Success Rate: {(passed/total)*100:.1f}%")
+        print(f"Success Rate: {(passed/total)*100:.1f}%" if total > 0 else "No tests run")
         
         if total - passed > 0:
-            print("\n❌ FAILED TESTS:")
+            print("\n❌ FAILED VOICE TESTS:")
             for result in self.test_results:
                 if not result["success"]:
                     print(f"  • {result['test']}: {result['message']}")
+        
+        # Specific diagnosis for voice parsing issues
+        voice_failures = [r for r in self.test_results if not r["success"] and "Voice Parse" in r["test"]]
+        if voice_failures:
+            print("\n🔍 VOICE PARSING DIAGNOSIS:")
+            api_key_issues = [r for r in voice_failures if "API key" in r["message"] or "401" in r["message"] or "Unauthorized" in r["message"]]
+            if api_key_issues:
+                print("  ❌ ROOT CAUSE: Invalid OpenAI API key")
+                print("  📝 SOLUTION: Update EMERGENT_LLM_KEY in backend/.env with valid OpenAI API key")
+                print("  🔧 Current key: sk-emergent-b7032B607D0D766319 (appears to be invalid)")
         
         return self.test_results
 
