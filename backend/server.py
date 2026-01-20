@@ -1258,7 +1258,8 @@ class ReminderCreate(BaseModel):
     date: str
     time: Optional[str] = None
     priority: str = "medium"
-    recurring: bool = False
+    recurring: str = "none"  # none, daily, weekly, monthly
+    recurring_day: Optional[int] = None
 
 @api_router.post("/reminders")
 async def create_reminder(
@@ -1270,6 +1271,8 @@ async def create_reminder(
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
     
+    reminder_id = str(uuid.uuid4())
+    
     reminder = Reminder(
         user_id=user.user_id,
         title=reminder_data.title,
@@ -1278,12 +1281,16 @@ async def create_reminder(
         time=reminder_data.time,
         priority=reminder_data.priority,
         recurring=reminder_data.recurring,
+        recurring_day=reminder_data.recurring_day,
         status="active",
         created_at=datetime.now(timezone.utc)
     )
     
-    await db.reminders.insert_one(reminder.dict())
-    return {"message": "Reminder set", "reminder": reminder.dict()}
+    reminder_dict = reminder.dict()
+    reminder_dict["id"] = reminder_id
+    
+    await db.reminders.insert_one(reminder_dict)
+    return {"message": "Reminder set", "reminder": reminder_dict}
 
 @api_router.get("/reminders")
 async def get_reminders(
