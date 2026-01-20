@@ -43,6 +43,13 @@
           "resizeMode": "contain",
           "backgroundColor": "#000"
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow FounderTrack to use the microphone for voice commands",
+          "speechRecognitionPermission": "Allow FounderTrack to use speech recognition for hands-free control"
+        }
       ]
     ],
     "experiments": {
