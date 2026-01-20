@@ -182,8 +182,8 @@ export default function VoiceInput({ onParsedData, buttonStyle, buttonSize = 56 
     <>
       <TouchableOpacity
         style={[styles.voiceButton, buttonStyle, { width: buttonSize, height: buttonSize, borderRadius: buttonSize / 2 }]}
-        onPress={startRecording}
-        disabled={isProcessing}
+        onPress={startListening}
+        disabled={isProcessing || isListening}
       >
         {isProcessing ? (
           <ActivityIndicator color="#fff" />
@@ -196,28 +196,29 @@ export default function VoiceInput({ onParsedData, buttonStyle, buttonSize = 56 
         visible={modalVisible}
         animationType="fade"
         transparent={true}
-        onRequestClose={() => {
-          if (isRecording) {
-            stopRecording();
-          }
-        }}
       >
         <View style={styles.modalContainer}>
-          <View style={styles.recordingCard}>
+          <View style={styles.listeningCard}>
             <View style={styles.pulseContainer}>
-              <View style={[styles.pulse, isRecording && styles.pulseActive]} />
+              <View style={[styles.pulse, isListening && styles.pulseActive]} />
               <Ionicons name="mic" size={48} color="#ef4444" />
             </View>
-            <Text style={styles.recordingText}>Listening...</Text>
-            <Text style={styles.recordingSubtext}>Speak clearly about your transaction</Text>
+            <Text style={styles.listeningText}>
+              {isListening ? 'Listening...' : 'Processing...'}
+            </Text>
+            <Text style={styles.listeningSubtext}>
+              {isListening ? 'Speak your command clearly' : 'Understanding your request'}
+            </Text>
             
-            <TouchableOpacity
-              style={styles.stopButton}
-              onPress={stopRecording}
-            >
-              <Ionicons name="stop-circle" size={32} color="#fff" />
-              <Text style={styles.stopButtonText}>Stop Recording</Text>
-            </TouchableOpacity>
+            {isListening && (
+              <TouchableOpacity
+                style={styles.stopButton}
+                onPress={stopListeningAndProcess}
+              >
+                <Ionicons name="stop-circle" size={32} color="#fff" />
+                <Text style={styles.stopButtonText}>Done Speaking</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </Modal>
