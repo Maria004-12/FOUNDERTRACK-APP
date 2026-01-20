@@ -930,6 +930,98 @@ async def get_employee_performance_overview(
         "top_performers": [{"name": e["name"], "score": e.get("performance_score")} for e in top_performers]
     }
 
+# ==================== VOICE INPUT PARSING ====================
+
+class VoiceInputRequest(BaseModel):
+    text: str
+
+class VoiceInputResponse(BaseModel):
+    type: str  # income, expense, payment, client
+    amount: Optional[float] = None
+    category: Optional[str] = None
+    description: Optional[str] = None
+    client_name: Optional[str] = None
+    date: Optional[str] = None
+    confidence: float
+
+@api_router.post("/voice/parse")
+async def parse_voice_input(
+    request: VoiceInputRequest,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    try:
+        # Call OpenAI API with Emergent LLM key
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                "https://api.openai.com/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {EMERGENT_LLM_KEY}",
+                    "Content-Type": "application/json"
+                },
+                json={
+                    "model": "gpt-4o-mini",
+                    "messages": [
+                        {
+                            "role": "system",
+                            "content": """You are a financial data parser for FounderTrack. Parse voice input and extract structured data.
+
+Identify the type (income/expense/payment/client) and extract:
+- amount (number)
+- category (string - for income: Sales/Services/Consulting/Products/Other, for expense: Rent/Utilities/Marketing/Software/Salary/Travel/Other)
+- description (string - any additional context)
+- client_name (string - if mentioned)
+- date (YYYY-MM-DD format - default to today if not specified)
+
+Return ONLY valid JSON with these fields:
+{
+  "type": "income" | "expense" | "payment" | "client",
+  "amount": number or null,
+  "category": "category name" or null,
+  "description": "description" or null,
+  "client_name": "name" or null,
+  "date": "YYYY-MM-DD" or null,
+  "confidence": 0.0 to 1.0
+}
+
+Examples:
+Input: "Paid 5000 for marketing today"
+Output: {"type": "expense", "amount": 5000, "category": "Marketing", "description": "marketing expense", "client_name": null, "date": "2026-01-19", "confidence": 0.95}
+
+Input: "Received 20000 from Client A"
+Output: {"type": "income", "amount": 20000, "category": "Sales", "description": "payment from Client A", "client_name": "Client A", "date": "2026-01-19", "confidence": 0.9}"""
+                        },
+                        {
+                            "role": "user",
+                            "content": request.text
+                        }
+                    ],
+                    "temperature": 0.1,
+                    "max_tokens": 200
+                },
+                timeout=30.0
+            )
+            
+            if response.status_code != 200:
+                raise HTTPException(status_code=500, detail="Failed to parse voice input")
+            
+            result = response.json()
+            parsed_text = result["choices"][0]["message"]["content"]
+            
+            # Parse JSON response
+            parsed_data = json.loads(parsed_text)
+            
+            return VoiceInputResponse(**parsed_data)
+    
+    except json.JSONDecodeError:
+        raise HTTPException(status_code=500, detail="Failed to parse AI response")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error: {str(e)}")
+
 # ==================== WEEKLY PERFORMANCE ====================
 
 @api_router.get("/weekly-performance")
