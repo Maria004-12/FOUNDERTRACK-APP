@@ -241,9 +241,9 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
   },
-  recordingCard: {
+  listeningCard: {
     backgroundColor: '#fff',
     borderRadius: 24,
     padding: 32,
@@ -255,25 +255,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 24,
+    width: 100,
+    height: 100,
   },
   pulse: {
     position: 'absolute',
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: 'rgba(239, 68, 68, 0.3)',
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: 'rgba(239, 68, 68, 0.2)',
   },
   pulseActive: {
-    // Animation would go here
-    transform: [{ scale: 1.2 }],
+    backgroundColor: 'rgba(239, 68, 68, 0.4)',
   },
-  recordingText: {
-    fontSize: 20,
-    fontWeight: '600',
+  listeningText: {
+    fontSize: 24,
+    fontWeight: 'bold',
     color: '#111827',
     marginBottom: 8,
   },
-  recordingSubtext: {
+  listeningSubtext: {
     fontSize: 14,
     color: '#6b7280',
     textAlign: 'center',
