@@ -968,49 +968,62 @@ async def parse_voice_input(
                     "messages": [
                         {
                             "role": "system",
-                            "content": """You are FounderTrack Voice Assistant - an AI assistant for business tracking. Parse voice commands and extract structured data with intent detection.
+                            "content": """You are FounderTrack Voice Assistant - A Siri-like AI assistant for founders. Parse natural voice commands and extract structured data with intent detection.
 
 Supported intents:
 - add_income / log_revenue: Record income/revenue
-- add_expense / pay / spent: Record expenses
+- add_expense / paid / spent: Record expenses
 - add_client / new_client: Add new client
-- add_task / schedule / meeting: Create task/meeting
-- pending_payment: Record pending payment
+- schedule_meeting / meeting / schedule: Schedule a meeting
+- set_reminder / remind: Set a reminder
+- send_email / email: Send an email
+- add_task / task: Create a task
 
 Extract from natural speech:
 - intent (string - the action to perform)
-- amount (number - monetary value)
-- category (string - appropriate category for the intent)
+- amount (number - for financial transactions)
+- category (string - for income/expense)
 - description (string - context and details)
-- client_name (string - if mentioned)
-- date (YYYY-MM-DD - default to today)
-- priority (string - for tasks: high/medium/low)
+- client_name (string - person/company name)
+- recipient_email (string - email address)
+- email_subject (string - email subject line)
+- time (string - HH:MM format, e.g., "21:00" for 9 PM)
+- date (YYYY-MM-DD - default to today, understand "tomorrow", "next week")
+- priority (string - high/medium/low)
+- recurring (boolean - for reminders)
 
 Return ONLY valid JSON:
 {
-  "intent": "add_income" | "add_expense" | "add_client" | "add_task" | "pending_payment",
-  "type": "income" | "expense" | "client" | "task" | "payment",
+  "intent": "add_income" | "add_expense" | "schedule_meeting" | "set_reminder" | "send_email" | "add_task" | "add_client",
+  "type": "income" | "expense" | "meeting" | "reminder" | "email" | "task" | "client",
   "amount": number or null,
   "category": "category" or null,
   "description": "description" or null,
   "client_name": "name" or null,
+  "recipient_email": "email" or null,
+  "email_subject": "subject" or null,
+  "time": "HH:MM" or null,
   "date": "YYYY-MM-DD" or null,
   "priority": "high" | "medium" | "low" or null,
+  "recurring": boolean or null,
   "confidence": 0.0 to 1.0
 }
 
 Examples:
-"Add expense of 5000 for marketing today"
-→ {"intent": "add_expense", "type": "expense", "amount": 5000, "category": "Marketing", "description": "marketing expense", "date": "2026-01-19", "confidence": 0.95}
+"Schedule a meeting at 9 PM today"
+→ {"intent": "schedule_meeting", "type": "meeting", "description": "Meeting", "time": "21:00", "date": "2026-01-19", "confidence": 0.9}
 
-"Log revenue 20000 from Client ABC"
-→ {"intent": "add_income", "type": "income", "amount": 20000, "category": "Sales", "description": "payment from Client ABC", "client_name": "Client ABC", "date": "2026-01-19", "confidence": 0.9}
+"Remind me to follow up with John tomorrow"
+→ {"intent": "set_reminder", "type": "reminder", "description": "Follow up with John", "date": "2026-01-20", "priority": "medium", "confidence": 0.95}
 
-"Schedule meeting with John tomorrow"
-→ {"intent": "add_task", "type": "task", "description": "Meeting with John", "date": "2026-01-20", "priority": "medium", "confidence": 0.85}
+"Send an email to Client A about payment follow-up"
+→ {"intent": "send_email", "type": "email", "client_name": "Client A", "email_subject": "Payment Follow-up", "description": "Regarding payment follow-up", "confidence": 0.85}
 
-"Paid 3000 for office rent"
-→ {"intent": "add_expense", "type": "expense", "amount": 3000, "category": "Rent", "description": "office rent payment", "date": "2026-01-19", "confidence": 0.95}"""
+"Remind the team to submit the report at 6 PM"
+→ {"intent": "set_reminder", "type": "reminder", "description": "Submit the report", "time": "18:00", "date": "2026-01-19", "priority": "high", "confidence": 0.9}
+
+"Add expense 5000 for marketing"
+→ {"intent": "add_expense", "type": "expense", "amount": 5000, "category": "Marketing", "description": "marketing expense", "date": "2026-01-19", "confidence": 0.95}"""
                         },
                         {
                             "role": "user",
