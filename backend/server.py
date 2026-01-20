@@ -1073,6 +1073,145 @@ Examples:
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error: {str(e)}")
 
+# ==================== MEETINGS ENDPOINTS ====================
+
+class MeetingCreate(BaseModel):
+    title: str
+    description: Optional[str] = None
+    date: str
+    time: Optional[str] = None
+    participants: Optional[str] = None
+
+@api_router.post("/meetings")
+async def create_meeting(
+    meeting_data: MeetingCreate,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    meeting = Meeting(
+        user_id=user.user_id,
+        title=meeting_data.title,
+        description=meeting_data.description,
+        date=meeting_data.date,
+        time=meeting_data.time,
+        participants=meeting_data.participants,
+        status="scheduled",
+        created_at=datetime.now(timezone.utc)
+    )
+    
+    await db.meetings.insert_one(meeting.dict())
+    return {"message": "Meeting scheduled", "meeting": meeting.dict()}
+
+@api_router.get("/meetings")
+async def get_meetings(
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    meetings = await db.meetings.find({"user_id": user.user_id}, {"_id": 0}).sort("date", 1).to_list(1000)
+    return {"meetings": meetings}
+
+@api_router.put("/meetings/{meeting_id}")
+async def update_meeting(
+    meeting_id: str,
+    status: Optional[str] = None,
+    title: Optional[str] = None,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    update_data = {}
+    if status:
+        update_data["status"] = status
+    if title:
+        update_data["title"] = title
+    
+    await db.meetings.update_one(
+        {"user_id": user.user_id, "title": meeting_id},
+        {"$set": update_data}
+    )
+    
+    return {"message": "Meeting updated"}
+
+# ==================== REMINDERS ENDPOINTS ====================
+
+class ReminderCreate(BaseModel):
+    title: str
+    description: Optional[str] = None
+    date: str
+    time: Optional[str] = None
+    priority: str = "medium"
+    recurring: bool = False
+
+@api_router.post("/reminders")
+async def create_reminder(
+    reminder_data: ReminderCreate,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    reminder = Reminder(
+        user_id=user.user_id,
+        title=reminder_data.title,
+        description=reminder_data.description,
+        date=reminder_data.date,
+        time=reminder_data.time,
+        priority=reminder_data.priority,
+        recurring=reminder_data.recurring,
+        status="active",
+        created_at=datetime.now(timezone.utc)
+    )
+    
+    await db.reminders.insert_one(reminder.dict())
+    return {"message": "Reminder set", "reminder": reminder.dict()}
+
+@api_router.get("/reminders")
+async def get_reminders(
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    reminders = await db.reminders.find({"user_id": user.user_id, "status": "active"}, {"_id": 0}).sort("date", 1).to_list(1000)
+    return {"reminders": reminders}
+
+@api_router.put("/reminders/{reminder_id}")
+async def update_reminder(
+    reminder_id: str,
+    status: Optional[str] = None,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    update_data = {}
+    if status:
+        update_data["status"] = status
+    
+    await db.reminders.update_one(
+        {"user_id": user.user_id, "title": reminder_id},
+        {"$set": update_data}
+    )
+    
+    return {"message": "Reminder updated"}
+
 # ==================== WEEKLY PERFORMANCE ====================
 
 @api_router.get("/weekly-performance")
