@@ -428,17 +428,57 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
             participants: action.client_name,
           })
         });
+        
+        // Also schedule a reminder alarm for the meeting
+        if (action.time) {
+          try {
+            await ReminderService.scheduleReminder({
+              title: `Meeting: ${action.description || 'Scheduled meeting'}`,
+              description: action.client_name ? `With ${action.client_name}` : undefined,
+              date: action.date || new Date().toISOString().split('T')[0],
+              time: action.time,
+              priority: 'high',
+              status: 'active',
+            });
+          } catch (e) {
+            console.log('Could not schedule meeting alarm:', e);
+          }
+        }
       } else if (action.intent === 'set_reminder') {
-        await fetch(`${BACKEND_URL}/api/reminders`, {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: action.description || 'Reminder',
-            date: action.date || new Date().toISOString().split('T')[0],
-            time: action.time,
-            priority: action.priority || 'medium',
-          })
+        // Use ReminderService to create and schedule the reminder with alarm
+        const reminderResult = await ReminderService.createReminderFromVoice({
+          title: action.description || 'Reminder',
+          description: action.description,
+          date: action.date || new Date().toISOString().split('T')[0],
+          time: action.time || '09:00',
+          priority: action.priority || 'medium',
+          recurring: (action as any).recurring || 'none',
         });
+        
+        if (!reminderResult.success) {
+          // Fallback: just save to backend without alarm
+          await fetch(`${BACKEND_URL}/api/reminders`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: action.description || 'Reminder',
+              date: action.date || new Date().toISOString().split('T')[0],
+              time: action.time,
+              priority: action.priority || 'medium',
+            })
+          });
+          
+          // Show a note that alarm won't ring (web or permission denied)
+          if (Platform.OS === 'web') {
+            setTimeout(() => {
+              Alert.alert(
+                '📝 Reminder Saved',
+                'Note: Browser notifications may be limited. For full alarm functionality, use the mobile app.',
+                [{ text: 'OK' }]
+              );
+            }, 2500);
+          }
+        }
       } else if (action.intent === 'add_task') {
         const params = new URLSearchParams({
           title: action.description || 'New Task',
