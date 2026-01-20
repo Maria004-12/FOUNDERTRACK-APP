@@ -420,9 +420,6 @@ export default function DashboardScreen() {
     </SafeAreaView>
   );
 }
-    </SafeAreaView>
-  );
-}
 
 const styles = StyleSheet.create({
   container: {
