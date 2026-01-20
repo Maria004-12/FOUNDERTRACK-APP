@@ -88,6 +88,42 @@ export default function TasksScreen() {
     }
   };
 
+  const completeTask = async (taskTitle: string) => {
+    try {
+      const token = await AsyncStorage.getItem('session_token');
+      const response = await fetch(`${BACKEND_URL}/api/tasks/${encodeURIComponent(taskTitle)}/status?status=completed`, {
+        method: 'PUT',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      
+      if (response.ok) {
+        fetchTasks();
+      } else {
+        alert('Failed to complete task');
+      }
+    } catch (error) {
+      console.error('Complete task error:', error);
+    }
+  };
+
+  const deleteTask = async (taskTitle: string) => {
+    try {
+      const token = await AsyncStorage.getItem('session_token');
+      const response = await fetch(`${BACKEND_URL}/api/tasks/${encodeURIComponent(taskTitle)}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      
+      if (response.ok) {
+        fetchTasks();
+      } else {
+        alert('Failed to delete task');
+      }
+    } catch (error) {
+      console.error('Delete task error:', error);
+    }
+  };
+
   const getPriorityColor = (priority: string) => {
     switch (priority) {
       case 'high': return '#ef4444';
