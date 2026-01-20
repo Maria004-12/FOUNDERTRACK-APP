@@ -600,23 +600,32 @@ export default function DashboardScreen() {
                 <View style={styles.parsedDataRow}>
                   <Ionicons 
                     name={
-                      parsedData.intent === 'add_task' ? 'checkbox' :
-                      parsedData.intent === 'add_client' ? 'person' :
+                      parsedData.intent === 'add_task' || parsedData.type === 'task' ? 'checkbox' :
+                      parsedData.intent === 'add_client' || parsedData.type === 'client' ? 'person' :
+                      parsedData.intent === 'schedule_meeting' || parsedData.type === 'meeting' ? 'calendar' :
+                      parsedData.intent === 'set_reminder' || parsedData.type === 'reminder' ? 'alarm' :
+                      parsedData.intent === 'send_email' || parsedData.type === 'email' ? 'mail' :
                       (parsedData.intent === 'add_income' || parsedData.type === 'income') ? 'trending-up' : 'trending-down'
                     }
                     size={24} 
                     color={
-                      parsedData.intent === 'add_task' ? '#f59e0b' :
-                      parsedData.intent === 'add_client' ? '#3b82f6' :
+                      parsedData.intent === 'add_task' || parsedData.type === 'task' ? '#f59e0b' :
+                      parsedData.intent === 'add_client' || parsedData.type === 'client' ? '#3b82f6' :
+                      parsedData.intent === 'schedule_meeting' || parsedData.type === 'meeting' ? '#8b5cf6' :
+                      parsedData.intent === 'set_reminder' || parsedData.type === 'reminder' ? '#ec4899' :
+                      parsedData.intent === 'send_email' || parsedData.type === 'email' ? '#14b8a6' :
                       (parsedData.intent === 'add_income' || parsedData.type === 'income') ? '#10b981' : '#ef4444'
                     }
                   />
                   <Text style={styles.parsedDataType}>
-                    {parsedData.intent === 'add_task' ? 'Create Task' :
-                     parsedData.intent === 'add_client' ? 'Add Client' :
-                     parsedData.intent === 'add_income' ? 'Log Income' :
-                     parsedData.intent === 'add_expense' ? 'Add Expense' :
-                     parsedData.type === 'income' ? 'Income' : 'Expense'}
+                    {parsedData.intent === 'add_task' || parsedData.type === 'task' ? 'Create Task' :
+                     parsedData.intent === 'add_client' || parsedData.type === 'client' ? 'Add Client' :
+                     parsedData.intent === 'schedule_meeting' || parsedData.type === 'meeting' ? 'Schedule Meeting' :
+                     parsedData.intent === 'set_reminder' || parsedData.type === 'reminder' ? 'Set Reminder' :
+                     parsedData.intent === 'send_email' || parsedData.type === 'email' ? 'Send Email' :
+                     parsedData.intent === 'add_income' || parsedData.type === 'income' ? 'Log Income' :
+                     parsedData.intent === 'add_expense' || parsedData.type === 'expense' ? 'Add Expense' : 
+                     'Action'}
                   </Text>
                 </View>
 
