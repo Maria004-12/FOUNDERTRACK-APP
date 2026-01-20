@@ -488,8 +488,18 @@ export default function DashboardScreen() {
       {/* Voice Input Button - Prominent Floating Action Button */}
       <View style={styles.voiceButtonContainer}>
         <VoiceInput onParsedData={handleVoiceParsed} buttonSize={70} />
-        <Text style={styles.voiceButtonLabel}>🎤 Voice Input</Text>
+        <Text style={styles.voiceButtonLabel}>🎤 Tap & Speak</Text>
       </View>
+
+      {/* Voice Helper Tip - Show for first-time users */}
+      {!weeklyPerformance && (
+        <View style={styles.voiceTipBanner}>
+          <Ionicons name="mic-circle" size={20} color="#6366f1" />
+          <Text style={styles.voiceTipText}>
+            Try: "Add expense 1000 for marketing" or "Log income 5000 from Client A"
+          </Text>
+        </View>
+      )}
 
       {/* Confirmation Modal */}
       <Modal
