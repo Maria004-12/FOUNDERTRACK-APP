@@ -181,7 +181,12 @@ export default function DashboardScreen() {
         {/* Weekly Performance - CORE FEATURE */}
         {weeklyPerformance && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>📊 This Week's Performance</Text>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>📊 This Week's Performance</Text>
+              <TouchableOpacity onPress={() => router.push('/analytics')}>
+                <Text style={styles.viewAllText}>View Trends →</Text>
+              </TouchableOpacity>
+            </View>
             <View style={styles.performanceCard}>
               {weeklyPerformance.changes.revenue_change !== 0 && (
                 <View style={styles.performanceItem}>
