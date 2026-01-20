@@ -67,33 +67,41 @@ export default function VoiceInput({ onParsedData, buttonStyle, buttonSize = 56 
         allowsRecordingIOS: false,
       });
 
-      // For MVP, we'll use Web Speech API on web or manual text input
-      // Show a prompt for the user to type what they said
-      setModalVisible(false);
+      setRecording(null);
       
-      Alert.prompt(
-        'Voice Input',
-        'Please type what you said (Voice recognition will be enabled in the next update):',
-        [
-          {
-            text: 'Cancel',
-            style: 'cancel'
-          },
-          {
-            text: 'Process',
-            onPress: (text) => {
-              if (text) {
-                processVoiceInput(text);
+      // For MVP: Show text input prompt immediately after recording
+      setTimeout(() => {
+        Alert.prompt(
+          '🎤 Voice Command',
+          'Type your command (e.g., "Add expense 5000 for marketing"):',
+          [
+            {
+              text: 'Cancel',
+              style: 'cancel',
+              onPress: () => setModalVisible(false)
+            },
+            {
+              text: 'Process',
+              onPress: (text) => {
+                if (text && text.trim()) {
+                  processVoiceInput(text);
+                } else {
+                  Alert.alert('Error', 'Please enter a command');
+                  setModalVisible(false);
+                }
               }
             }
-          }
-        ],
-        'plain-text'
-      );
+          ],
+          'plain-text',
+          '',
+          'default'
+        );
+      }, 500);
 
-      setRecording(null);
     } catch (error) {
       console.error('Failed to stop recording', error);
+      setModalVisible(false);
+      Alert.alert('Error', 'Failed to stop recording. Please try again.');
     }
   };
 
