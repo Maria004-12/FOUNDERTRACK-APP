@@ -407,157 +407,19 @@ export default function DashboardScreen() {
             <Ionicons name="chevron-forward" size={20} color="#9ca3af" />
           </TouchableOpacity>
         </View>
+
+        {/* Add some bottom padding for the floating button */}
+        <View style={{ height: 120 }} />
       </ScrollView>
 
-      {/* Voice Input Button - Prominent Floating Action Button */}
-      <View style={styles.voiceButtonContainer}>
-        <VoiceInput onParsedData={handleVoiceParsed} buttonSize={70} />
-        <Text style={styles.voiceButtonLabel}>🎤 Tap & Speak</Text>
+      {/* Voice Assistant - Floating Button */}
+      <View style={styles.assistantContainer}>
+        <Text style={styles.assistantLabel}>Ask Assistant</Text>
+        <VoiceAssistant onActionComplete={handleAssistantAction} buttonSize={68} />
       </View>
-
-      {/* Voice Helper Tip - Show for first-time users */}
-      {!weeklyPerformance && (
-        <View style={styles.voiceTipBanner}>
-          <Ionicons name="mic-circle" size={20} color="#6366f1" />
-          <Text style={styles.voiceTipText}>
-            Try: "Add expense 1000 for marketing" or "Log income 5000 from Client A"
-          </Text>
-        </View>
-      )}
-
-      {/* Confirmation Modal */}
-      <Modal
-        visible={voiceModalVisible}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setVoiceModalVisible(false)}
-      >
-        <View style={styles.confirmModalContainer}>
-          <View style={styles.confirmModalContent}>
-            <View style={styles.confirmModalHeader}>
-              <Text style={styles.confirmModalTitle}>Confirm Transaction</Text>
-              <TouchableOpacity onPress={() => setVoiceModalVisible(false)}>
-                <Ionicons name="close" size={24} color="#6b7280" />
-              </TouchableOpacity>
-            </View>
-
-            {parsedData && (
-              <View style={styles.parsedDataContainer}>
-                <View style={styles.parsedDataRow}>
-                  <Ionicons 
-                    name={
-                      parsedData.intent === 'add_task' || parsedData.type === 'task' ? 'checkbox' :
-                      parsedData.intent === 'add_client' || parsedData.type === 'client' ? 'person' :
-                      parsedData.intent === 'schedule_meeting' || parsedData.type === 'meeting' ? 'calendar' :
-                      parsedData.intent === 'set_reminder' || parsedData.type === 'reminder' ? 'alarm' :
-                      parsedData.intent === 'send_email' || parsedData.type === 'email' ? 'mail' :
-                      (parsedData.intent === 'add_income' || parsedData.type === 'income') ? 'trending-up' : 'trending-down'
-                    }
-                    size={24} 
-                    color={
-                      parsedData.intent === 'add_task' || parsedData.type === 'task' ? '#f59e0b' :
-                      parsedData.intent === 'add_client' || parsedData.type === 'client' ? '#3b82f6' :
-                      parsedData.intent === 'schedule_meeting' || parsedData.type === 'meeting' ? '#8b5cf6' :
-                      parsedData.intent === 'set_reminder' || parsedData.type === 'reminder' ? '#ec4899' :
-                      parsedData.intent === 'send_email' || parsedData.type === 'email' ? '#14b8a6' :
-                      (parsedData.intent === 'add_income' || parsedData.type === 'income') ? '#10b981' : '#ef4444'
-                    }
-                  />
-                  <Text style={styles.parsedDataType}>
-                    {parsedData.intent === 'add_task' || parsedData.type === 'task' ? 'Create Task' :
-                     parsedData.intent === 'add_client' || parsedData.type === 'client' ? 'Add Client' :
-                     parsedData.intent === 'schedule_meeting' || parsedData.type === 'meeting' ? 'Schedule Meeting' :
-                     parsedData.intent === 'set_reminder' || parsedData.type === 'reminder' ? 'Set Reminder' :
-                     parsedData.intent === 'send_email' || parsedData.type === 'email' ? 'Send Email' :
-                     parsedData.intent === 'add_income' || parsedData.type === 'income' ? 'Log Income' :
-                     parsedData.intent === 'add_expense' || parsedData.type === 'expense' ? 'Add Expense' : 
-                     'Action'}
-                  </Text>
-                </View>
-
-                <View style={styles.parsedDataDetails}>
-                  {parsedData.amount && (
-                    <View style={styles.parsedDataItem}>
-                      <Text style={styles.parsedDataLabel}>Amount:</Text>
-                      <Text style={styles.parsedDataValue}>${parsedData.amount?.toFixed(2)}</Text>
-                    </View>
-                  )}
-
-                  {parsedData.category && (
-                    <View style={styles.parsedDataItem}>
-                      <Text style={styles.parsedDataLabel}>Category:</Text>
-                      <Text style={styles.parsedDataValue}>{parsedData.category}</Text>
-                    </View>
-                  )}
-
-                  {parsedData.description && (
-                    <View style={styles.parsedDataItem}>
-                      <Text style={styles.parsedDataLabel}>Description:</Text>
-                      <Text style={styles.parsedDataValue}>{parsedData.description}</Text>
-                    </View>
-                  )}
-
-                  {parsedData.client_name && (
-                    <View style={styles.parsedDataItem}>
-                      <Text style={styles.parsedDataLabel}>Client:</Text>
-                      <Text style={styles.parsedDataValue}>{parsedData.client_name}</Text>
-                    </View>
-                  )}
-
-                  {parsedData.date && (
-                    <View style={styles.parsedDataItem}>
-                      <Text style={styles.parsedDataLabel}>Date:</Text>
-                      <Text style={styles.parsedDataValue}>{parsedData.date}</Text>
-                    </View>
-                  )}
-
-                  {parsedData.time && (
-                    <View style={styles.parsedDataItem}>
-                      <Text style={styles.parsedDataLabel}>Time:</Text>
-                      <Text style={styles.parsedDataValue}>{parsedData.time}</Text>
-                    </View>
-                  )}
-
-                  {parsedData.priority && (
-                    <View style={styles.parsedDataItem}>
-                      <Text style={styles.parsedDataLabel}>Priority:</Text>
-                      <Text style={styles.parsedDataValue}>{parsedData.priority}</Text>
-                    </View>
-                  )}
-
-                  <View style={styles.confidenceRow}>
-                    <Text style={styles.confidenceLabel}>AI Confidence:</Text>
-                    <Text style={[styles.confidenceValue, { color: parsedData.confidence > 0.8 ? '#10b981' : '#f59e0b' }]}>
-                      {(parsedData.confidence * 100).toFixed(0)}%
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.confirmButtons}>
-                  <TouchableOpacity
-                    style={styles.cancelButton}
-                    onPress={() => setVoiceModalVisible(false)}
-                  >
-                    <Text style={styles.cancelButtonText}>Cancel</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[styles.saveButton, saving && styles.saveButtonDisabled]}
-                    onPress={handleSaveVoiceData}
-                    disabled={saving}
-                  >
-                    {saving ? (
-                      <ActivityIndicator color="#fff" />
-                    ) : (
-                      <Text style={styles.saveButtonText}>✓ Confirm</Text>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
-          </View>
-        </View>
-      </Modal>
+    </SafeAreaView>
+  );
+}
     </SafeAreaView>
   );
 }
