@@ -653,6 +653,182 @@ async def update_task(
     
     return {"message": "Task updated"}
 
+# ==================== EMPLOYEE MANAGEMENT ====================
+
+@api_router.post("/employees/upload-excel")
+async def upload_employee_excel(
+    file: UploadFile = File(...),
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    try:
+        # Read Excel file
+        contents = await file.read()
+        df = pd.read_excel(io.BytesIO(contents))
+        
+        # Validate required columns
+        required_columns = ['name']
+        if not all(col in df.columns for col in required_columns):
+            raise HTTPException(status_code=400, detail="Excel file must contain 'name' column")
+        
+        # Process each row
+        employees_added = 0
+        for _, row in df.iterrows():
+            employee = Employee(
+                user_id=user.user_id,
+                name=str(row.get('name', '')),
+                role=str(row.get('role', '')) if pd.notna(row.get('role')) else None,
+                department=str(row.get('department', '')) if pd.notna(row.get('department')) else None,
+                joining_date=str(row.get('joining_date', '')) if pd.notna(row.get('joining_date')) else None,
+                salary=float(row.get('salary', 0)) if pd.notna(row.get('salary')) else None,
+                targets=str(row.get('targets', '')) if pd.notna(row.get('targets')) else None,
+                performance_status=str(row.get('performance_status', 'active')) if pd.notna(row.get('performance_status')) else 'active',
+                tasks_completed=int(row.get('tasks_completed', 0)) if pd.notna(row.get('tasks_completed')) else 0,
+                goals_achieved=int(row.get('goals_achieved', 0)) if pd.notna(row.get('goals_achieved')) else 0,
+                performance_score=int(row.get('performance_score')) if pd.notna(row.get('performance_score')) else None,
+                notes=str(row.get('notes', '')) if pd.notna(row.get('notes')) else None,
+                created_at=datetime.now(timezone.utc)
+            )
+            
+            await db.employees.insert_one(employee.dict())
+            employees_added += 1
+        
+        return {"message": f"Successfully added {employees_added} employees", "count": employees_added}
+    
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Failed to process Excel file: {str(e)}")
+
+@api_router.post("/employees")
+async def create_employee(
+    name: str,
+    role: Optional[str] = None,
+    department: Optional[str] = None,
+    joining_date: Optional[str] = None,
+    salary: Optional[float] = None,
+    targets: Optional[str] = None,
+    performance_status: str = "active",
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    employee = Employee(
+        user_id=user.user_id,
+        name=name,
+        role=role,
+        department=department,
+        joining_date=joining_date,
+        salary=salary,
+        targets=targets,
+        performance_status=performance_status,
+        created_at=datetime.now(timezone.utc)
+    )
+    
+    await db.employees.insert_one(employee.dict())
+    return {"message": "Employee added", "employee": employee.dict()}
+
+@api_router.get("/employees")
+async def get_employees(
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    employees = await db.employees.find({"user_id": user.user_id}, {"_id": 0}).to_list(1000)
+    return {"employees": employees}
+
+@api_router.put("/employees/{employee_name}")
+async def update_employee(
+    employee_name: str,
+    tasks_completed: Optional[int] = None,
+    goals_achieved: Optional[int] = None,
+    performance_score: Optional[int] = None,
+    performance_status: Optional[str] = None,
+    notes: Optional[str] = None,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    update_data = {}
+    if tasks_completed is not None:
+        update_data["tasks_completed"] = tasks_completed
+    if goals_achieved is not None:
+        update_data["goals_achieved"] = goals_achieved
+    if performance_score is not None:
+        update_data["performance_score"] = performance_score
+    if performance_status is not None:
+        update_data["performance_status"] = performance_status
+    if notes is not None:
+        update_data["notes"] = notes
+    
+    await db.employees.update_one(
+        {"user_id": user.user_id, "name": employee_name},
+        {"$set": update_data}
+    )
+    
+    return {"message": "Employee updated"}
+
+@api_router.delete("/employees/{employee_name}")
+async def delete_employee(
+    employee_name: str,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    result = await db.employees.delete_one({"user_id": user.user_id, "name": employee_name})
+    
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    
+    return {"message": "Employee deleted"}
+
+@api_router.get("/employees/performance-overview")
+async def get_employee_performance_overview(
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    employees = await db.employees.find({"user_id": user.user_id}, {"_id": 0}).to_list(1000)
+    
+    total_employees = len(employees)
+    active_employees = len([e for e in employees if e.get("performance_status") == "active"])
+    total_tasks_completed = sum([e.get("tasks_completed", 0) for e in employees])
+    total_goals_achieved = sum([e.get("goals_achieved", 0) for e in employees])
+    avg_performance_score = sum([e.get("performance_score", 0) for e in employees if e.get("performance_score")]) / max(len([e for e in employees if e.get("performance_score")]), 1)
+    
+    # Top performers (top 3 by performance score)
+    top_performers = sorted(
+        [e for e in employees if e.get("performance_score")],
+        key=lambda x: x.get("performance_score", 0),
+        reverse=True
+    )[:3]
+    
+    return {
+        "total_employees": total_employees,
+        "active_employees": active_employees,
+        "total_tasks_completed": total_tasks_completed,
+        "total_goals_achieved": total_goals_achieved,
+        "avg_performance_score": round(avg_performance_score, 1),
+        "top_performers": [{"name": e["name"], "score": e.get("performance_score")} for e in top_performers]
+    }
+
 # ==================== WEEKLY PERFORMANCE ====================
 
 @api_router.get("/weekly-performance")
