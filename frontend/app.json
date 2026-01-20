@@ -13,7 +13,8 @@
       "bundleIdentifier": "com.foundertrack.app",
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Record voice commands to add expenses and revenue",
-        "NSSpeechRecognitionUsageDescription": "Convert speech to text for quick data entry"
+        "NSSpeechRecognitionUsageDescription": "Convert speech to text for quick data entry",
+        "UIBackgroundModes": ["remote-notification"]
       }
     },
     "android": {
@@ -25,7 +26,13 @@
       "package": "com.foundertrack.app",
       "permissions": [
         "RECORD_AUDIO",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "RECEIVE_BOOT_COMPLETED",
+        "VIBRATE",
+        "WAKE_LOCK",
+        "USE_FULL_SCREEN_INTENT",
+        "SCHEDULE_EXACT_ALARM",
+        "POST_NOTIFICATIONS"
       ]
     },
     "web": {
@@ -49,6 +56,14 @@
         {
           "microphonePermission": "Allow FounderTrack to use the microphone for voice commands",
           "speechRecognitionPermission": "Allow FounderTrack to use speech recognition for hands-free control"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "sounds": ["./assets/alarm.wav"],
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#6366f1"
         }
       ]
     ],
