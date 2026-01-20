@@ -134,7 +134,7 @@ export default function DashboardScreen() {
     }
   };
 
-  const handleVoiceParsed = (data: any) => {
+  const handleVoiceParsed = (data: ParsedVoiceData) => {
     setParsedData(data);
     setVoiceModalVisible(true);
   };
@@ -149,7 +149,7 @@ export default function DashboardScreen() {
       // Handle different intents
       if (parsedData.intent === 'add_income' || parsedData.type === 'income') {
         const params = new URLSearchParams({
-          amount: parsedData.amount.toString(),
+          amount: (parsedData.amount || 0).toString(),
           category: parsedData.category || 'Other',
           note: parsedData.description || '',
         });
@@ -159,11 +159,11 @@ export default function DashboardScreen() {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         
-        Alert.alert('✅ Success', 'Income added successfully!');
+        Alert.alert('✅ Income Added', `$${parsedData.amount} has been logged successfully!`);
         
       } else if (parsedData.intent === 'add_expense' || parsedData.type === 'expense') {
         const params = new URLSearchParams({
-          amount: parsedData.amount.toString(),
+          amount: (parsedData.amount || 0).toString(),
           category: parsedData.category || 'Other',
           note: parsedData.description || '',
         });
@@ -173,25 +173,28 @@ export default function DashboardScreen() {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         
-        Alert.alert('✅ Success', 'Expense added successfully!');
+        Alert.alert('✅ Expense Added', `$${parsedData.amount} expense has been logged!`);
         
       } else if (parsedData.intent === 'add_task' || parsedData.type === 'task') {
         const params = new URLSearchParams({
           title: parsedData.description || 'New Task',
           priority: parsedData.priority || 'medium',
         });
+        if (parsedData.date) {
+          params.append('deadline', parsedData.date);
+        }
 
         await fetch(`${BACKEND_URL}/api/tasks?${params.toString()}`, {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${token}` }
         });
         
-        Alert.alert('✅ Success', 'Task created successfully!');
+        Alert.alert('✅ Task Created', `Task "${parsedData.description || 'New Task'}" has been created!`);
         
       } else if (parsedData.intent === 'add_client' && parsedData.client_name) {
         const params = new URLSearchParams({
           name: parsedData.client_name,
-          performance_status: 'active',
+          payment_status: 'pending',
         });
 
         await fetch(`${BACKEND_URL}/api/clients?${params.toString()}`, {
@@ -199,7 +202,82 @@ export default function DashboardScreen() {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         
-        Alert.alert('✅ Success', 'Client added successfully!');
+        Alert.alert('✅ Client Added', `${parsedData.client_name} has been added to your client list!`);
+        
+      } else if (parsedData.intent === 'schedule_meeting' || parsedData.type === 'meeting') {
+        const response = await fetch(`${BACKEND_URL}/api/meetings`, {
+          method: 'POST',
+          headers: { 
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            title: parsedData.description || 'Meeting',
+            date: parsedData.date || new Date().toISOString().split('T')[0],
+            time: parsedData.time,
+            participants: parsedData.client_name,
+          })
+        });
+
+        if (response.ok) {
+          const timeStr = parsedData.time ? ` at ${parsedData.time}` : '';
+          Alert.alert('✅ Meeting Scheduled', `"${parsedData.description || 'Meeting'}"${timeStr} has been scheduled!`);
+        } else {
+          throw new Error('Failed to schedule meeting');
+        }
+        
+      } else if (parsedData.intent === 'set_reminder' || parsedData.type === 'reminder') {
+        const response = await fetch(`${BACKEND_URL}/api/reminders`, {
+          method: 'POST',
+          headers: { 
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            title: parsedData.description || 'Reminder',
+            date: parsedData.date || new Date().toISOString().split('T')[0],
+            time: parsedData.time,
+            priority: parsedData.priority || 'medium',
+            recurring: parsedData.recurring || false,
+          })
+        });
+
+        if (response.ok) {
+          const dateStr = parsedData.date ? ` for ${parsedData.date}` : '';
+          Alert.alert('✅ Reminder Set', `"${parsedData.description || 'Reminder'}"${dateStr} has been created!`);
+        } else {
+          throw new Error('Failed to set reminder');
+        }
+
+      } else if (parsedData.intent === 'send_email' || parsedData.type === 'email') {
+        // For MVP, we'll show a helpful message about email
+        Alert.alert(
+          '📧 Email Draft', 
+          `Email to: ${parsedData.client_name || 'recipient'}\nSubject: ${parsedData.email_subject || parsedData.description || 'No subject'}\n\nEmail sending is not yet configured. Would you like to add this as a task instead?`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { 
+              text: 'Create Task', 
+              onPress: async () => {
+                const params = new URLSearchParams({
+                  title: `Email: ${parsedData.email_subject || parsedData.description || 'Follow up'}`,
+                  priority: 'high',
+                });
+                await fetch(`${BACKEND_URL}/api/tasks?${params.toString()}`, {
+                  method: 'POST',
+                  headers: { 'Authorization': `Bearer ${token}` }
+                });
+                Alert.alert('✅ Task Created', 'Email task has been added to your list!');
+              }
+            }
+          ]
+        );
+        setVoiceModalVisible(false);
+        setParsedData(null);
+        return; // Exit early to prevent double closing
+        
+      } else {
+        Alert.alert('ℹ️ Command Received', `I understood: "${parsedData.description || parsedData.type}"\n\nThis action type is not yet fully implemented.`);
       }
 
       setVoiceModalVisible(false);
