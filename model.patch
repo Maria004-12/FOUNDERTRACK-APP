@@ -1,252 +1,257 @@
-diff --git a/frontend/app/support.tsx b/frontend/app/support.tsx
-index a104e82..d017362 100644
---- a/frontend/app/support.tsx
-+++ b/frontend/app/support.tsx
-@@ -72,7 +72,7 @@ export default function SupportScreen() {
-       
-       Alert.alert(
-         'Thank You!',
--        'Your feedback has been received. We appreciate your input and will use it to improve BizPulse.',
-+        'Your feedback has been received. We appreciate your input and will use it to improve FounderTrack.',
-         [{ text: 'OK', onPress: () => setFeedbackText('') }]
-       );
-     } catch (error) {
-@@ -242,7 +242,7 @@ export default function SupportScreen() {
-             <View style={styles.thankYouCard}>
-               <Ionicons name="heart" size={24} color="#ef4444" />
-               <Text style={styles.thankYouText}>
--                Thank you for helping us build a better BizPulse!
-+                Thank you for helping us build a better FounderTrack!
-               </Text>
-             </View>
-           </ScrollView>
 diff --git a/model.patch b/model.patch
-index 358b90e..e69de29 100644
+index 93e5664..e69de29 100644
 --- a/model.patch
 +++ b/model.patch
-@@ -1,225 +0,0 @@
+@@ -1,252 +0,0 @@
 -diff --git a/frontend/app/support.tsx b/frontend/app/support.tsx
--index b4d3284..357e131 100644
+-index a104e82..d017362 100644
 ---- a/frontend/app/support.tsx
 -+++ b/frontend/app/support.tsx
--@@ -213,7 +213,7 @@ export default function SupportScreen() {
+-@@ -72,7 +72,7 @@ export default function SupportScreen() {
+-       
+-       Alert.alert(
+-         'Thank You!',
+--        'Your feedback has been received. We appreciate your input and will use it to improve BizPulse.',
+-+        'Your feedback has been received. We appreciate your input and will use it to improve FounderTrack.',
+-         [{ text: 'OK', onPress: () => setFeedbackText('') }]
+-       );
+-     } catch (error) {
+-@@ -242,7 +242,7 @@ export default function SupportScreen() {
+-             <View style={styles.thankYouCard}>
+-               <Ionicons name="heart" size={24} color="#ef4444" />
+-               <Text style={styles.thankYouText}>
+--                Thank you for helping us build a better BizPulse!
+-+                Thank you for helping us build a better FounderTrack!
+-               </Text>
 -             </View>
-- 
--             <Text style={styles.description}>
---              Your feedback helps us improve BizPulse. Tell us what you love or what could be better!
--+              Your feedback helps us improve FounderTrack. Tell us what you love or what could be better!
--             </Text>
-- 
--             <View style={styles.feedbackForm}>
+-           </ScrollView>
 -diff --git a/model.patch b/model.patch
--index 80a9a1d..e69de29 100644
+-index 358b90e..e69de29 100644
 ---- a/model.patch
 -+++ b/model.patch
--@@ -1,207 +0,0 @@
+-@@ -1,225 +0,0 @@
+--diff --git a/frontend/app/support.tsx b/frontend/app/support.tsx
+--index b4d3284..357e131 100644
+----- a/frontend/app/support.tsx
+--+++ b/frontend/app/support.tsx
+--@@ -213,7 +213,7 @@ export default function SupportScreen() {
+--             </View>
+-- 
+--             <Text style={styles.description}>
+---              Your feedback helps us improve BizPulse. Tell us what you love or what could be better!
+--+              Your feedback helps us improve FounderTrack. Tell us what you love or what could be better!
+--             </Text>
+-- 
+--             <View style={styles.feedbackForm}>
 --diff --git a/model.patch b/model.patch
---index 74d05b2..e69de29 100644
+--index 80a9a1d..e69de29 100644
 ----- a/model.patch
 --+++ b/model.patch
---@@ -1,202 +0,0 @@
----diff --git a/frontend/app/expenses.tsx b/frontend/app/expenses.tsx
----index 202903e..571b7b5 100644
------- a/frontend/app/expenses.tsx
----+++ b/frontend/app/expenses.tsx
----@@ -154,16 +154,22 @@ export default function ExpensesScreen() {
----             </View>
---- 
----             <View style={styles.form}>
-----              <Text style={styles.label}>Amount *</Text>
-----              <TextInput
-----                style={styles.input}
-----                placeholder="0.00"
-----                keyboardType="decimal-pad"
-----                value={amount}
-----                onChangeText={setAmount}
-----              />
----+              <Text style={styles.stepIndicator}>Step 1 of 3</Text>
----+              <Text style={styles.label}>💸 How much did you spend?</Text>
----+              <View style={styles.amountInputContainer}>
----+                <Text style={styles.currencySymbol}>$</Text>
----+                <TextInput
----+                  style={styles.amountInput}
----+                  placeholder="0"
----+                  keyboardType="decimal-pad"
----+                  value={amount}
----+                  onChangeText={setAmount}
----+                  autoFocus
----+                />
----+              </View>
---- 
-----              <Text style={styles.label}>Category</Text>
----+              <Text style={styles.stepIndicator}>Step 2 of 3</Text>
----+              <Text style={styles.label}>🏷️ What category is this expense?</Text>
----               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryList}>
----                 {CATEGORIES.map(cat => (
----                   <TouchableOpacity
----@@ -184,10 +190,11 @@ export default function ExpensesScreen() {
----                 ))}
----               </ScrollView>
---- 
-----              <Text style={styles.label}>Note (Optional)</Text>
----+              <Text style={styles.stepIndicator}>Step 3 of 3 (Optional)</Text>
----+              <Text style={styles.label}>📝 Add details (optional)</Text>
----               <TextInput
----                 style={[styles.input, styles.textArea]}
-----                placeholder="Add a note..."
----+                placeholder="e.g., Vendor name, receipt number, purpose..."
----                 value={note}
----                 onChangeText={setNote}
----                 multiline
----@@ -386,6 +393,36 @@ const styles = StyleSheet.create({
----     height: 80,
----     textAlignVertical: 'top',
----   },
----+  stepIndicator: {
----+    fontSize: 12,
----+    fontWeight: '600',
----+    color: '#6366f1',
----+    marginBottom: 4,
----+    marginTop: 16,
----+  },
----+  amountInputContainer: {
----+    flexDirection: 'row',
----+    alignItems: 'center',
----+    backgroundColor: '#f9fafb',
----+    borderWidth: 1,
----+    borderColor: '#e5e7eb',
----+    borderRadius: 8,
----+    marginBottom: 16,
----+  },
----+  currencySymbol: {
----+    fontSize: 20,
----+    fontWeight: '600',
----+    color: '#6b7280',
----+    paddingLeft: 16,
----+    paddingRight: 8,
----+  },
----+  amountInput: {
----+    flex: 1,
----+    padding: 12,
----+    fontSize: 20,
----+    fontWeight: '600',
----+    color: '#111827',
----+  },
----   categoryList: {
----     marginBottom: 16,
----   },
----diff --git a/frontend/app/income.tsx b/frontend/app/income.tsx
----index 130e519..c418221 100644
------- a/frontend/app/income.tsx
----+++ b/frontend/app/income.tsx
----@@ -155,16 +155,22 @@ export default function IncomeScreen() {
----             </View>
---- 
----             <View style={styles.form}>
-----              <Text style={styles.label}>Amount *</Text>
-----              <TextInput
-----                style={styles.input}
-----                placeholder="0.00"
-----                keyboardType="decimal-pad"
-----                value={amount}
-----                onChangeText={setAmount}
-----              />
----+              <Text style={styles.stepIndicator}>Step 1 of 3</Text>
----+              <Text style={styles.label}>💰 How much money did you earn?</Text>
----+              <View style={styles.amountInputContainer}>
----+                <Text style={styles.currencySymbol}>$</Text>
----+                <TextInput
----+                  style={styles.amountInput}
----+                  placeholder="0"
----+                  keyboardType="decimal-pad"
----+                  value={amount}
----+                  onChangeText={setAmount}
----+                  autoFocus
----+                />
----+              </View>
---- 
-----              <Text style={styles.label}>Category</Text>
----+              <Text style={styles.stepIndicator}>Step 2 of 3</Text>
----+              <Text style={styles.label}>📋 What type of income is this?</Text>
----               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryList}>
----                 {CATEGORIES.map(cat => (
----                   <TouchableOpacity
----@@ -185,10 +191,11 @@ export default function IncomeScreen() {
----                 ))}
----               </ScrollView>
---- 
-----              <Text style={styles.label}>Note (Optional)</Text>
----+              <Text style={styles.stepIndicator}>Step 3 of 3 (Optional)</Text>
----+              <Text style={styles.label}>📝 Add details (optional)</Text>
----               <TextInput
----                 style={[styles.input, styles.textArea]}
-----                placeholder="Add a note..."
----+                placeholder="e.g., Client name, project, invoice number..."
----                 value={note}
----                 onChangeText={setNote}
----                 multiline
----@@ -387,6 +394,36 @@ const styles = StyleSheet.create({
----     height: 80,
----     textAlignVertical: 'top',
----   },
----+  stepIndicator: {
----+    fontSize: 12,
----+    fontWeight: '600',
----+    color: '#6366f1',
----+    marginBottom: 4,
----+    marginTop: 16,
----+  },
----+  amountInputContainer: {
----+    flexDirection: 'row',
----+    alignItems: 'center',
----+    backgroundColor: '#f9fafb',
----+    borderWidth: 1,
----+    borderColor: '#e5e7eb',
----+    borderRadius: 8,
----+    marginBottom: 16,
----+  },
----+  currencySymbol: {
----+    fontSize: 20,
----+    fontWeight: '600',
----+    color: '#6b7280',
----+    paddingLeft: 16,
----+    paddingRight: 8,
----+  },
----+  amountInput: {
----+    flex: 1,
----+    padding: 12,
----+    fontSize: 20,
----+    fontWeight: '600',
----+    color: '#111827',
----+  },
----   categoryList: {
----     marginBottom: 16,
----   },
+--@@ -1,207 +0,0 @@
 ---diff --git a/model.patch b/model.patch
----index fc451bf..892e398 100644
+---index 74d05b2..e69de29 100644
 ------ a/model.patch
 ---+++ b/model.patch
----@@ -1,23 +0,0 @@
+---@@ -1,202 +0,0 @@
+----diff --git a/frontend/app/expenses.tsx b/frontend/app/expenses.tsx
+----index 202903e..571b7b5 100644
+------- a/frontend/app/expenses.tsx
+----+++ b/frontend/app/expenses.tsx
+----@@ -154,16 +154,22 @@ export default function ExpensesScreen() {
+----             </View>
+---- 
+----             <View style={styles.form}>
+-----              <Text style={styles.label}>Amount *</Text>
+-----              <TextInput
+-----                style={styles.input}
+-----                placeholder="0.00"
+-----                keyboardType="decimal-pad"
+-----                value={amount}
+-----                onChangeText={setAmount}
+-----              />
+----+              <Text style={styles.stepIndicator}>Step 1 of 3</Text>
+----+              <Text style={styles.label}>💸 How much did you spend?</Text>
+----+              <View style={styles.amountInputContainer}>
+----+                <Text style={styles.currencySymbol}>$</Text>
+----+                <TextInput
+----+                  style={styles.amountInput}
+----+                  placeholder="0"
+----+                  keyboardType="decimal-pad"
+----+                  value={amount}
+----+                  onChangeText={setAmount}
+----+                  autoFocus
+----+                />
+----+              </View>
+---- 
+-----              <Text style={styles.label}>Category</Text>
+----+              <Text style={styles.stepIndicator}>Step 2 of 3</Text>
+----+              <Text style={styles.label}>🏷️ What category is this expense?</Text>
+----               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryList}>
+----                 {CATEGORIES.map(cat => (
+----                   <TouchableOpacity
+----@@ -184,10 +190,11 @@ export default function ExpensesScreen() {
+----                 ))}
+----               </ScrollView>
+---- 
+-----              <Text style={styles.label}>Note (Optional)</Text>
+----+              <Text style={styles.stepIndicator}>Step 3 of 3 (Optional)</Text>
+----+              <Text style={styles.label}>📝 Add details (optional)</Text>
+----               <TextInput
+----                 style={[styles.input, styles.textArea]}
+-----                placeholder="Add a note..."
+----+                placeholder="e.g., Vendor name, receipt number, purpose..."
+----                 value={note}
+----                 onChangeText={setNote}
+----                 multiline
+----@@ -386,6 +393,36 @@ const styles = StyleSheet.create({
+----     height: 80,
+----     textAlignVertical: 'top',
+----   },
+----+  stepIndicator: {
+----+    fontSize: 12,
+----+    fontWeight: '600',
+----+    color: '#6366f1',
+----+    marginBottom: 4,
+----+    marginTop: 16,
+----+  },
+----+  amountInputContainer: {
+----+    flexDirection: 'row',
+----+    alignItems: 'center',
+----+    backgroundColor: '#f9fafb',
+----+    borderWidth: 1,
+----+    borderColor: '#e5e7eb',
+----+    borderRadius: 8,
+----+    marginBottom: 16,
+----+  },
+----+  currencySymbol: {
+----+    fontSize: 20,
+----+    fontWeight: '600',
+----+    color: '#6b7280',
+----+    paddingLeft: 16,
+----+    paddingRight: 8,
+----+  },
+----+  amountInput: {
+----+    flex: 1,
+----+    padding: 12,
+----+    fontSize: 20,
+----+    fontWeight: '600',
+----+    color: '#111827',
+----+  },
+----   categoryList: {
+----     marginBottom: 16,
+----   },
+----diff --git a/frontend/app/income.tsx b/frontend/app/income.tsx
+----index 130e519..c418221 100644
+------- a/frontend/app/income.tsx
+----+++ b/frontend/app/income.tsx
+----@@ -155,16 +155,22 @@ export default function IncomeScreen() {
+----             </View>
+---- 
+----             <View style={styles.form}>
+-----              <Text style={styles.label}>Amount *</Text>
+-----              <TextInput
+-----                style={styles.input}
+-----                placeholder="0.00"
+-----                keyboardType="decimal-pad"
+-----                value={amount}
+-----                onChangeText={setAmount}
+-----              />
+----+              <Text style={styles.stepIndicator}>Step 1 of 3</Text>
+----+              <Text style={styles.label}>💰 How much money did you earn?</Text>
+----+              <View style={styles.amountInputContainer}>
+----+                <Text style={styles.currencySymbol}>$</Text>
+----+                <TextInput
+----+                  style={styles.amountInput}
+----+                  placeholder="0"
+----+                  keyboardType="decimal-pad"
+----+                  value={amount}
+----+                  onChangeText={setAmount}
+----+                  autoFocus
+----+                />
+----+              </View>
+---- 
+-----              <Text style={styles.label}>Category</Text>
+----+              <Text style={styles.stepIndicator}>Step 2 of 3</Text>
+----+              <Text style={styles.label}>📋 What type of income is this?</Text>
+----               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryList}>
+----                 {CATEGORIES.map(cat => (
+----                   <TouchableOpacity
+----@@ -185,10 +191,11 @@ export default function IncomeScreen() {
+----                 ))}
+----               </ScrollView>
+---- 
+-----              <Text style={styles.label}>Note (Optional)</Text>
+----+              <Text style={styles.stepIndicator}>Step 3 of 3 (Optional)</Text>
+----+              <Text style={styles.label}>📝 Add details (optional)</Text>
+----               <TextInput
+----                 style={[styles.input, styles.textArea]}
+-----                placeholder="Add a note..."
+----+                placeholder="e.g., Client name, project, invoice number..."
+----                 value={note}
+----                 onChangeText={setNote}
+----                 multiline
+----@@ -387,6 +394,36 @@ const styles = StyleSheet.create({
+----     height: 80,
+----     textAlignVertical: 'top',
+----   },
+----+  stepIndicator: {
+----+    fontSize: 12,
+----+    fontWeight: '600',
+----+    color: '#6366f1',
+----+    marginBottom: 4,
+----+    marginTop: 16,
+----+  },
+----+  amountInputContainer: {
+----+    flexDirection: 'row',
+----+    alignItems: 'center',
+----+    backgroundColor: '#f9fafb',
+----+    borderWidth: 1,
+----+    borderColor: '#e5e7eb',
+----+    borderRadius: 8,
+----+    marginBottom: 16,
+----+  },
+----+  currencySymbol: {
+----+    fontSize: 20,
+----+    fontWeight: '600',
+----+    color: '#6b7280',
+----+    paddingLeft: 16,
+----+    paddingRight: 8,
+----+  },
+----+  amountInput: {
+----+    flex: 1,
+----+    padding: 12,
+----+    fontSize: 20,
+----+    fontWeight: '600',
+----+    color: '#111827',
+----+  },
+----   categoryList: {
+----     marginBottom: 16,
+----   },
 ----diff --git a/model.patch b/model.patch
-----index 414e791..e69de29 100644
+----index fc451bf..892e398 100644
 ------- a/model.patch
 ----+++ b/model.patch
-----@@ -1,18 +0,0 @@
------diff --git a/backend/server.py b/backend/server.py
------index b1dbeb6..ec17ea4 100644
--------- a/backend/server.py
------+++ b/backend/server.py
------@@ -99,6 +99,13 @@ class InsightResponse(BaseModel):
------     message: str
------     action_suggestion: Optional[str] = None
------ 
------+# ==================== HEALTH CHECK ====================
------+
------+# Add health check endpoint
------+@api_router.get("/")
------+async def root():
------+    return {"status": "ok", "message": "BizPulse API"}
------+
------ # ==================== AUTH HELPERS ====================
------ 
------ async def get_current_user(authorization: Optional[str] = Header(None), session_token: Optional[str] = Cookie(None)) -> Optional[User]:
+----@@ -1,23 +0,0 @@
+-----diff --git a/model.patch b/model.patch
+-----index 414e791..e69de29 100644
+-------- a/model.patch
+-----+++ b/model.patch
+-----@@ -1,18 +0,0 @@
+------diff --git a/backend/server.py b/backend/server.py
+------index b1dbeb6..ec17ea4 100644
+--------- a/backend/server.py
+------+++ b/backend/server.py
+------@@ -99,6 +99,13 @@ class InsightResponse(BaseModel):
+------     message: str
+------     action_suggestion: Optional[str] = None
+------ 
+------+# ==================== HEALTH CHECK ====================
+------+
+------+# Add health check endpoint
+------+@api_router.get("/")
+------+async def root():
+------+    return {"status": "ok", "message": "BizPulse API"}
+------+
+------ # ==================== AUTH HELPERS ====================
+------ 
+------ async def get_current_user(authorization: Optional[str] = Header(None), session_token: Optional[str] = Cookie(None)) -> Optional[User]:
