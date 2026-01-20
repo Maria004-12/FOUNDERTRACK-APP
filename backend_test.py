@@ -625,9 +625,12 @@ class BizPulseAPITester:
         try:
             await self.setup_test_user()
             
-            # Run all tests
+            # Run all tests - PRIORITIZE VOICE ASSISTANT
             await self.test_health_check()
             await self.test_auth_endpoints()
+            await self.test_voice_assistant_endpoints()  # PRIMARY FOCUS
+            await self.test_meetings_endpoints()         # PRIMARY FOCUS
+            await self.test_reminders_endpoints()        # PRIMARY FOCUS
             await self.test_dashboard_api()
             await self.test_income_endpoints()
             await self.test_expense_endpoints()
