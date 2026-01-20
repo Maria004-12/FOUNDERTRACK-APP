@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Alert, Modal, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import VoiceInput, { ParsedVoiceData } from '../components/VoiceInput';
+import VoiceAssistant, { AssistantAction } from '../components/VoiceAssistant';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
@@ -44,9 +44,6 @@ export default function DashboardScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [userName, setUserName] = useState('User');
-  const [voiceModalVisible, setVoiceModalVisible] = useState(false);
-  const [parsedData, setParsedData] = useState<any>(null);
-  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     loadUserName();
