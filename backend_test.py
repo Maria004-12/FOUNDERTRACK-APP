@@ -433,40 +433,88 @@ class BizPulseAPITester:
         """Test Voice Assistant endpoints - PRIMARY FOCUS"""
         print("\n🎤 Testing Voice Assistant Endpoints...")
         
-        # Test POST /voice/parse with various commands
+        # Test POST /voice/parse with the SPECIFIC commands requested
         test_commands = [
-            "Add expense 5000 for marketing",
-            "Received 20000 from Client A", 
-            "Schedule meeting at 9 PM",
-            "Remind me to follow up tomorrow",
-            "Create task: review reports"
+            {
+                "text": "Add expense 5000 for marketing",
+                "expected_intent": "add_expense",
+                "expected_type": "expense",
+                "expected_amount": 5000
+            },
+            {
+                "text": "Received 20000 from Client A", 
+                "expected_intent": "add_income",
+                "expected_type": "income",
+                "expected_amount": 20000
+            },
+            {
+                "text": "Schedule meeting at 9 PM",
+                "expected_intent": "schedule_meeting",
+                "expected_type": "meeting",
+                "expected_time": "21:00"
+            }
         ]
         
-        for i, command in enumerate(test_commands):
+        for i, cmd_data in enumerate(test_commands):
+            command = cmd_data["text"]
             try:
+                print(f"\n   Testing: '{command}'")
                 response = await self.client.post(
                     f"{BACKEND_URL}/voice/parse",
                     headers=self.get_auth_headers(),
                     json={"text": command}
                 )
                 
+                print(f"   Response Status: {response.status_code}")
+                
                 if response.status_code == 200:
                     data = response.json()
+                    print(f"   Response Data: {data}")
+                    
                     # Check required fields
                     required_fields = ["intent", "type", "confidence"]
                     if all(field in data for field in required_fields):
                         confidence = data.get("confidence", 0)
                         intent = data.get("intent", "unknown")
-                        self.log_result(f"Voice Parse - Command {i+1}", True, 
-                                      f"'{command}' -> {intent} (confidence: {confidence})")
+                        parsed_type = data.get("type", "unknown")
+                        
+                        # Validate expected values
+                        validation_errors = []
+                        if intent != cmd_data["expected_intent"]:
+                            validation_errors.append(f"Expected intent '{cmd_data['expected_intent']}' but got '{intent}'")
+                        if parsed_type != cmd_data["expected_type"]:
+                            validation_errors.append(f"Expected type '{cmd_data['expected_type']}' but got '{parsed_type}'")
+                        if "expected_amount" in cmd_data and data.get("amount") != cmd_data["expected_amount"]:
+                            validation_errors.append(f"Expected amount {cmd_data['expected_amount']} but got {data.get('amount')}")
+                        if "expected_time" in cmd_data and data.get("time") != cmd_data["expected_time"]:
+                            validation_errors.append(f"Expected time '{cmd_data['expected_time']}' but got '{data.get('time')}'")
+                        
+                        if validation_errors:
+                            self.log_result(f"Voice Parse - Command {i+1}", False, 
+                                          f"'{command}' -> Validation errors: {'; '.join(validation_errors)}")
+                        else:
+                            self.log_result(f"Voice Parse - Command {i+1}", True, 
+                                          f"'{command}' -> {intent} (confidence: {confidence}) ✓")
+                    else:
+                        missing_fields = [f for f in required_fields if f not in data]
+                        self.log_result(f"Voice Parse - Command {i+1}", False, 
+                                      f"Missing required fields: {missing_fields}. Response: {data}")
+                elif response.status_code == 500:
+                    error_text = response.text
+                    print(f"   Error Response: {error_text}")
+                    
+                    # Check for specific OpenAI API key error
+                    if "401" in error_text or "Unauthorized" in error_text or "Invalid API key" in error_text:
+                        self.log_result(f"Voice Parse - Command {i+1}", False, 
+                                      f"CRITICAL: OpenAI API key error - '{command}' failed due to invalid EMERGENT_LLM_KEY")
                     else:
                         self.log_result(f"Voice Parse - Command {i+1}", False, 
-                                      f"Missing required fields in response: {data}")
+                                      f"Server error for '{command}': {error_text}")
                 else:
                     self.log_result(f"Voice Parse - Command {i+1}", False, 
                                   f"Status code: {response.status_code}, Response: {response.text}")
             except Exception as e:
-                self.log_result(f"Voice Parse - Command {i+1}", False, f"Error: {str(e)}")
+                self.log_result(f"Voice Parse - Command {i+1}", False, f"Error testing '{command}': {str(e)}")
     
     async def test_meetings_endpoints(self):
         """Test Meetings endpoints"""
