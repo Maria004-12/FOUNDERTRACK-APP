@@ -456,6 +456,102 @@ export default function DashboardScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* Voice Input Button - Prominent Floating Action Button */}
+      <View style={styles.voiceButtonContainer}>
+        <VoiceInput onParsedData={handleVoiceParsed} buttonSize={70} />
+        <Text style={styles.voiceButtonLabel}>🎤 Voice Input</Text>
+      </View>
+
+      {/* Confirmation Modal */}
+      <Modal
+        visible={voiceModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setVoiceModalVisible(false)}
+      >
+        <View style={styles.confirmModalContainer}>
+          <View style={styles.confirmModalContent}>
+            <View style={styles.confirmModalHeader}>
+              <Text style={styles.confirmModalTitle}>Confirm Transaction</Text>
+              <TouchableOpacity onPress={() => setVoiceModalVisible(false)}>
+                <Ionicons name="close" size={24} color="#6b7280" />
+              </TouchableOpacity>
+            </View>
+
+            {parsedData && (
+              <View style={styles.parsedDataContainer}>
+                <View style={styles.parsedDataRow}>
+                  <Ionicons 
+                    name={parsedData.type === 'income' ? 'trending-up' : 'trending-down'} 
+                    size={24} 
+                    color={parsedData.type === 'income' ? '#10b981' : '#ef4444'} 
+                  />
+                  <Text style={styles.parsedDataType}>
+                    {parsedData.type === 'income' ? 'Income' : 'Expense'}
+                  </Text>
+                </View>
+
+                <View style={styles.parsedDataDetails}>
+                  <View style={styles.parsedDataItem}>
+                    <Text style={styles.parsedDataLabel}>Amount:</Text>
+                    <Text style={styles.parsedDataValue}>${parsedData.amount?.toFixed(2)}</Text>
+                  </View>
+
+                  {parsedData.category && (
+                    <View style={styles.parsedDataItem}>
+                      <Text style={styles.parsedDataLabel}>Category:</Text>
+                      <Text style={styles.parsedDataValue}>{parsedData.category}</Text>
+                    </View>
+                  )}
+
+                  {parsedData.description && (
+                    <View style={styles.parsedDataItem}>
+                      <Text style={styles.parsedDataLabel}>Description:</Text>
+                      <Text style={styles.parsedDataValue}>{parsedData.description}</Text>
+                    </View>
+                  )}
+
+                  {parsedData.client_name && (
+                    <View style={styles.parsedDataItem}>
+                      <Text style={styles.parsedDataLabel}>Client:</Text>
+                      <Text style={styles.parsedDataValue}>{parsedData.client_name}</Text>
+                    </View>
+                  )}
+
+                  <View style={styles.confidenceRow}>
+                    <Text style={styles.confidenceLabel}>AI Confidence:</Text>
+                    <Text style={[styles.confidenceValue, { color: parsedData.confidence > 0.8 ? '#10b981' : '#f59e0b' }]}>
+                      {(parsedData.confidence * 100).toFixed(0)}%
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.confirmButtons}>
+                  <TouchableOpacity
+                    style={styles.cancelButton}
+                    onPress={() => setVoiceModalVisible(false)}
+                  >
+                    <Text style={styles.cancelButtonText}>Cancel</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.saveButton, saving && styles.saveButtonDisabled]}
+                    onPress={handleSaveVoiceData}
+                    disabled={saving}
+                  >
+                    {saving ? (
+                      <ActivityIndicator color="#fff" />
+                    ) : (
+                      <Text style={styles.saveButtonText}>✓ Save</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
