@@ -101,6 +101,21 @@ class InsightResponse(BaseModel):
     message: str
     action_suggestion: Optional[str] = None
 
+class Employee(BaseModel):
+    user_id: str
+    name: str
+    role: Optional[str] = None
+    department: Optional[str] = None
+    joining_date: Optional[str] = None  # YYYY-MM-DD format
+    salary: Optional[float] = None
+    targets: Optional[str] = None
+    performance_status: str = "active"  # active, inactive, on_leave
+    tasks_completed: int = 0
+    goals_achieved: int = 0
+    performance_score: Optional[int] = None  # 1-10 scale
+    notes: Optional[str] = None
+    created_at: datetime
+
 # ==================== HEALTH CHECK ====================
 
 # Add health check endpoint
