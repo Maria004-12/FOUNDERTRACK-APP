@@ -511,20 +511,34 @@ export default function DashboardScreen() {
               <View style={styles.parsedDataContainer}>
                 <View style={styles.parsedDataRow}>
                   <Ionicons 
-                    name={parsedData.type === 'income' ? 'trending-up' : 'trending-down'} 
+                    name={
+                      parsedData.intent === 'add_task' ? 'checkbox' :
+                      parsedData.intent === 'add_client' ? 'person' :
+                      (parsedData.intent === 'add_income' || parsedData.type === 'income') ? 'trending-up' : 'trending-down'
+                    }
                     size={24} 
-                    color={parsedData.type === 'income' ? '#10b981' : '#ef4444'} 
+                    color={
+                      parsedData.intent === 'add_task' ? '#f59e0b' :
+                      parsedData.intent === 'add_client' ? '#3b82f6' :
+                      (parsedData.intent === 'add_income' || parsedData.type === 'income') ? '#10b981' : '#ef4444'
+                    }
                   />
                   <Text style={styles.parsedDataType}>
-                    {parsedData.type === 'income' ? 'Income' : 'Expense'}
+                    {parsedData.intent === 'add_task' ? 'Create Task' :
+                     parsedData.intent === 'add_client' ? 'Add Client' :
+                     parsedData.intent === 'add_income' ? 'Log Income' :
+                     parsedData.intent === 'add_expense' ? 'Add Expense' :
+                     parsedData.type === 'income' ? 'Income' : 'Expense'}
                   </Text>
                 </View>
 
                 <View style={styles.parsedDataDetails}>
-                  <View style={styles.parsedDataItem}>
-                    <Text style={styles.parsedDataLabel}>Amount:</Text>
-                    <Text style={styles.parsedDataValue}>${parsedData.amount?.toFixed(2)}</Text>
-                  </View>
+                  {parsedData.amount && (
+                    <View style={styles.parsedDataItem}>
+                      <Text style={styles.parsedDataLabel}>Amount:</Text>
+                      <Text style={styles.parsedDataValue}>${parsedData.amount?.toFixed(2)}</Text>
+                    </View>
+                  )}
 
                   {parsedData.category && (
                     <View style={styles.parsedDataItem}>
@@ -544,6 +558,13 @@ export default function DashboardScreen() {
                     <View style={styles.parsedDataItem}>
                       <Text style={styles.parsedDataLabel}>Client:</Text>
                       <Text style={styles.parsedDataValue}>{parsedData.client_name}</Text>
+                    </View>
+                  )}
+
+                  {parsedData.priority && (
+                    <View style={styles.parsedDataItem}>
+                      <Text style={styles.parsedDataLabel}>Priority:</Text>
+                      <Text style={styles.parsedDataValue}>{parsedData.priority}</Text>
                     </View>
                   )}
 
@@ -571,7 +592,7 @@ export default function DashboardScreen() {
                     {saving ? (
                       <ActivityIndicator color="#fff" />
                     ) : (
-                      <Text style={styles.saveButtonText}>✓ Save</Text>
+                      <Text style={styles.saveButtonText}>✓ Confirm</Text>
                     )}
                   </TouchableOpacity>
                 </View>
