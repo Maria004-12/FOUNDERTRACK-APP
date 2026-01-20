@@ -494,6 +494,7 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
   };
 
   const generateSuccessMessage = (action: AssistantAction): string => {
+    const taskName = (action as any).task_name || action.description;
     switch (action.intent) {
       case 'add_expense': return `✓ Expense of $${action.amount?.toLocaleString()} recorded!`;
       case 'add_income': return `✓ Income of $${action.amount?.toLocaleString()} logged!`;
@@ -501,6 +502,8 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
       case 'set_reminder': return `✓ Reminder set!`;
       case 'add_task': return `✓ Task created!`;
       case 'add_client': return `✓ ${action.client_name} added!`;
+      case 'complete_task': return `✓ "${taskName}" marked complete!`;
+      case 'delete_task': return `✓ "${taskName}" deleted!`;
       default: return `✓ Done!`;
     }
   };
