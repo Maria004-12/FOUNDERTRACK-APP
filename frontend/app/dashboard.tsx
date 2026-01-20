@@ -602,4 +602,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#6b7280',
   },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  viewAllText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#6366f1',
+  },
 });
