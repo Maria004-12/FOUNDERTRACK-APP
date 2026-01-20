@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   View, 
   Text, 
@@ -8,16 +8,19 @@ import {
   ActivityIndicator,
   Platform,
   Animated,
-  Easing
+  Easing,
+  TextInput,
+  Keyboard
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { 
-  ExpoSpeechRecognitionModule,
-  useSpeechRecognitionEvent,
-} from 'expo-speech-recognition';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+
+// Check if we're on web and have Web Speech API
+const isWeb = Platform.OS === 'web';
+const hasWebSpeech = isWeb && typeof window !== 'undefined' && 
+  ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window);
 
 interface VoiceAssistantProps {
   onActionComplete: (action: AssistantAction) => void;
@@ -41,14 +44,14 @@ export interface AssistantAction {
 }
 
 type AssistantPhase = 
-  | 'idle'           // Not active
-  | 'requesting'     // Requesting mic permission
-  | 'listening'      // Actively listening
-  | 'thinking'       // Processing command
-  | 'confirming'     // Confirming the action
-  | 'executing'      // Executing action
-  | 'success'        // Done!
-  | 'error';         // Error state
+  | 'idle'
+  | 'listening'
+  | 'thinking'
+  | 'confirming'
+  | 'executing'
+  | 'success'
+  | 'error'
+  | 'fallback'; // Text input fallback
 
 export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: VoiceAssistantProps) {
   const [phase, setPhase] = useState<AssistantPhase>('idle');
@@ -57,93 +60,53 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
   const [interimTranscript, setInterimTranscript] = useState('');
   const [assistantMessage, setAssistantMessage] = useState('');
   const [parsedAction, setParsedAction] = useState<AssistantAction | null>(null);
-  const [isRecognizing, setIsRecognizing] = useState(false);
+  const [fallbackInput, setFallbackInput] = useState('');
+  
+  // Web Speech Recognition instance
+  const recognitionRef = useRef<any>(null);
   
   // Animations
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const waveAnim1 = useRef(new Animated.Value(0.3)).current;
   const waveAnim2 = useRef(new Animated.Value(0.3)).current;
   const waveAnim3 = useRef(new Animated.Value(0.3)).current;
+  const inputRef = useRef<TextInput>(null);
 
-  // Speech recognition event handlers
-  useSpeechRecognitionEvent("start", () => {
-    console.log("Speech recognition started");
-    setIsRecognizing(true);
-    setPhase('listening');
-    setAssistantMessage("I'm listening...");
-  });
-
-  useSpeechRecognitionEvent("end", () => {
-    console.log("Speech recognition ended");
-    setIsRecognizing(false);
-    
-    // Process the transcript if we have one
-    if (transcript.trim()) {
-      processCommand(transcript.trim());
-    } else if (interimTranscript.trim()) {
-      processCommand(interimTranscript.trim());
-    }
-  });
-
-  useSpeechRecognitionEvent("result", (event) => {
-    const results = event.results;
-    if (results && results.length > 0) {
-      const latestResult = results[results.length - 1];
-      if (latestResult && latestResult.length > 0) {
-        const text = latestResult[0].transcript;
-        if (event.isFinal) {
-          setTranscript(text);
-          setInterimTranscript('');
-        } else {
-          setInterimTranscript(text);
-        }
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch (e) {}
       }
-    }
-  });
+    };
+  }, []);
 
-  useSpeechRecognitionEvent("error", (event) => {
-    console.error("Speech recognition error:", event.error);
-    setIsRecognizing(false);
-    
-    if (event.error === 'no-speech') {
-      setPhase('error');
-      setAssistantMessage("I didn't hear anything. Please tap and try again.");
-    } else if (event.error === 'not-allowed') {
-      setPhase('error');
-      setAssistantMessage("Microphone access denied. Please enable it in settings.");
-    } else {
-      setPhase('error');
-      setAssistantMessage("Something went wrong. Please try again.");
-    }
-  });
-
-  // Pulse animation for listening
+  // Animation for listening state
   useEffect(() => {
     if (phase === 'listening') {
       // Sound wave animation
-      const animateWaves = () => {
-        Animated.loop(
-          Animated.sequence([
-            Animated.parallel([
-              Animated.timing(waveAnim1, { toValue: 1, duration: 300, useNativeDriver: true }),
-              Animated.timing(waveAnim2, { toValue: 0.6, duration: 300, useNativeDriver: true, delay: 100 }),
-              Animated.timing(waveAnim3, { toValue: 0.8, duration: 300, useNativeDriver: true, delay: 200 }),
-            ]),
-            Animated.parallel([
-              Animated.timing(waveAnim1, { toValue: 0.3, duration: 300, useNativeDriver: true }),
-              Animated.timing(waveAnim2, { toValue: 1, duration: 300, useNativeDriver: true }),
-              Animated.timing(waveAnim3, { toValue: 0.5, duration: 300, useNativeDriver: true }),
-            ]),
-            Animated.parallel([
-              Animated.timing(waveAnim1, { toValue: 0.7, duration: 300, useNativeDriver: true }),
-              Animated.timing(waveAnim2, { toValue: 0.4, duration: 300, useNativeDriver: true }),
-              Animated.timing(waveAnim3, { toValue: 1, duration: 300, useNativeDriver: true }),
-            ]),
-          ])
-        ).start();
-      };
-      
-      animateWaves();
+      const animateWaves = Animated.loop(
+        Animated.sequence([
+          Animated.parallel([
+            Animated.timing(waveAnim1, { toValue: 1, duration: 300, useNativeDriver: true }),
+            Animated.timing(waveAnim2, { toValue: 0.6, duration: 300, useNativeDriver: true }),
+            Animated.timing(waveAnim3, { toValue: 0.8, duration: 300, useNativeDriver: true }),
+          ]),
+          Animated.parallel([
+            Animated.timing(waveAnim1, { toValue: 0.3, duration: 300, useNativeDriver: true }),
+            Animated.timing(waveAnim2, { toValue: 1, duration: 300, useNativeDriver: true }),
+            Animated.timing(waveAnim3, { toValue: 0.5, duration: 300, useNativeDriver: true }),
+          ]),
+          Animated.parallel([
+            Animated.timing(waveAnim1, { toValue: 0.7, duration: 300, useNativeDriver: true }),
+            Animated.timing(waveAnim2, { toValue: 0.4, duration: 300, useNativeDriver: true }),
+            Animated.timing(waveAnim3, { toValue: 1, duration: 300, useNativeDriver: true }),
+          ]),
+        ])
+      );
+      animateWaves.start();
       
       // Pulse animation
       const pulse = Animated.loop(
@@ -156,6 +119,7 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
       
       return () => {
         pulse.stop();
+        animateWaves.stop();
         waveAnim1.setValue(0.3);
         waveAnim2.setValue(0.3);
         waveAnim3.setValue(0.3);
@@ -164,64 +128,173 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
     pulseAnim.setValue(1);
   }, [phase]);
 
-  const startListening = async () => {
+  const startWebSpeechRecognition = () => {
+    if (!hasWebSpeech) {
+      // Fall back to text input
+      setPhase('fallback');
+      setAssistantMessage("Voice not available in browser. Type your command:");
+      setTimeout(() => inputRef.current?.focus(), 100);
+      return;
+    }
+
     try {
-      // Request permission
+      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      const recognition = new SpeechRecognition();
+      
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.lang = 'en-US';
+
+      recognition.onstart = () => {
+        console.log('Web Speech Recognition started');
+        setPhase('listening');
+        setAssistantMessage("I'm listening...");
+      };
+
+      recognition.onresult = (event: any) => {
+        let interim = '';
+        let final = '';
+        
+        for (let i = 0; i < event.results.length; i++) {
+          const result = event.results[i];
+          if (result.isFinal) {
+            final += result[0].transcript;
+          } else {
+            interim += result[0].transcript;
+          }
+        }
+        
+        if (final) {
+          setTranscript(final);
+          setInterimTranscript('');
+        } else {
+          setInterimTranscript(interim);
+        }
+      };
+
+      recognition.onerror = (event: any) => {
+        console.error('Speech recognition error:', event.error);
+        
+        if (event.error === 'no-speech') {
+          setPhase('error');
+          setAssistantMessage("I didn't hear anything. Please try again.");
+        } else if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          setPhase('fallback');
+          setAssistantMessage("Microphone blocked. Type your command instead:");
+          setTimeout(() => inputRef.current?.focus(), 100);
+        } else {
+          setPhase('error');
+          setAssistantMessage("Something went wrong. Please try again.");
+        }
+      };
+
+      recognition.onend = () => {
+        console.log('Web Speech Recognition ended');
+        recognitionRef.current = null;
+        
+        // Process if we have transcript
+        const finalTranscript = transcript || interimTranscript;
+        if (finalTranscript.trim() && phase === 'listening') {
+          processCommand(finalTranscript.trim());
+        }
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+      
+    } catch (error) {
+      console.error('Failed to start Web Speech API:', error);
+      setPhase('fallback');
+      setAssistantMessage("Voice not supported. Type your command:");
+      setTimeout(() => inputRef.current?.focus(), 100);
+    }
+  };
+
+  const startNativeSpeechRecognition = async () => {
+    try {
+      // Dynamically import for native only
+      const { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } = 
+        await import('expo-speech-recognition');
+      
       const { granted } = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       
       if (!granted) {
-        setPhase('error');
-        setAssistantMessage("Microphone permission is required for voice commands.");
+        setPhase('fallback');
+        setAssistantMessage("Microphone permission needed. Type your command:");
+        setTimeout(() => inputRef.current?.focus(), 100);
         return;
       }
 
-      // Reset state
-      setTranscript('');
-      setInterimTranscript('');
-      setParsedAction(null);
-      setPhase('requesting');
-      setAssistantMessage("Activating microphone...");
+      setPhase('listening');
+      setAssistantMessage("I'm listening...");
 
-      // Start recognition
       ExpoSpeechRecognitionModule.start({
         lang: "en-US",
         interimResults: true,
         maxAlternatives: 1,
         continuous: false,
-        requiresOnDeviceRecognition: false,
-        addsPunctuation: true,
       });
 
     } catch (error) {
-      console.error("Failed to start speech recognition:", error);
-      setPhase('error');
-      setAssistantMessage("Could not start voice recognition. Please try again.");
+      console.error('Native speech error:', error);
+      setPhase('fallback');
+      setAssistantMessage("Voice not available. Type your command:");
+      setTimeout(() => inputRef.current?.focus(), 100);
     }
   };
 
   const stopListening = () => {
-    if (isRecognizing) {
-      ExpoSpeechRecognitionModule.stop();
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch (e) {}
+    }
+    
+    // Process whatever we have
+    const finalText = transcript || interimTranscript;
+    if (finalText.trim() && phase === 'listening') {
+      processCommand(finalText.trim());
     }
   };
 
   const openAssistant = async () => {
+    // Reset state
+    setTranscript('');
+    setInterimTranscript('');
+    setFallbackInput('');
+    setParsedAction(null);
     setModalVisible(true);
-    setPhase('requesting');
     setAssistantMessage("Starting...");
-    
-    // Small delay to ensure modal is visible before starting
+
+    // Small delay for modal animation
     setTimeout(() => {
-      startListening();
+      if (isWeb) {
+        startWebSpeechRecognition();
+      } else {
+        startNativeSpeechRecognition();
+      }
     }, 300);
   };
 
   const closeAssistant = () => {
-    stopListening();
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch (e) {}
+    }
     setPhase('idle');
     setModalVisible(false);
     setTranscript('');
     setInterimTranscript('');
+    setFallbackInput('');
+    Keyboard.dismiss();
+  };
+
+  const handleFallbackSubmit = () => {
+    if (fallbackInput.trim()) {
+      Keyboard.dismiss();
+      processCommand(fallbackInput.trim());
+    }
   };
 
   const processCommand = async (command: string) => {
@@ -238,7 +311,7 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
       const token = await AsyncStorage.getItem('session_token');
       if (!token) {
         setPhase('error');
-        setAssistantMessage("Please log in first to use voice commands.");
+        setAssistantMessage("Please log in first.");
         return;
       }
 
@@ -260,16 +333,11 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
 
       const confirmMessage = generateConfirmationMessage(parsed);
 
-      // High confidence - auto execute
       if (parsed.confidence > 0.85) {
         setPhase('executing');
         setAssistantMessage(confirmMessage);
-        
-        setTimeout(async () => {
-          await executeAction(parsed);
-        }, 1200);
+        setTimeout(() => executeAction(parsed), 1200);
       } else {
-        // Lower confidence - ask for confirmation
         setPhase('confirming');
         setAssistantMessage(`${confirmMessage}\n\nIs that correct?`);
       }
@@ -341,7 +409,7 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
           method: 'POST',
           headers: { 'Authorization': `Bearer ${token}` }
         });
-      } else if (action.intent === 'schedule_meeting' || action.type === 'meeting') {
+      } else if (action.intent === 'schedule_meeting') {
         await fetch(`${BACKEND_URL}/api/meetings`, {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -352,7 +420,7 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
             participants: action.client_name,
           })
         });
-      } else if (action.intent === 'set_reminder' || action.type === 'reminder') {
+      } else if (action.intent === 'set_reminder') {
         await fetch(`${BACKEND_URL}/api/reminders`, {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -363,7 +431,7 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
             priority: action.priority || 'medium',
           })
         });
-      } else if (action.intent === 'add_task' || action.type === 'task') {
+      } else if (action.intent === 'add_task') {
         const params = new URLSearchParams({
           title: action.description || 'New Task',
           priority: action.priority || 'medium',
@@ -388,14 +456,12 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
       
       onActionComplete(action);
       
-      setTimeout(() => {
-        closeAssistant();
-      }, 2000);
+      setTimeout(() => closeAssistant(), 2000);
 
     } catch (error) {
       console.error('Execute error:', error);
       setPhase('error');
-      setAssistantMessage("Failed to complete the action. Please try again.");
+      setAssistantMessage("Failed to complete. Please try again.");
     }
   };
 
@@ -403,7 +469,7 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
     switch (action.intent) {
       case 'add_expense': return `✓ Expense of $${action.amount?.toLocaleString()} recorded!`;
       case 'add_income': return `✓ Income of $${action.amount?.toLocaleString()} logged!`;
-      case 'schedule_meeting': return `✓ Meeting scheduled successfully!`;
+      case 'schedule_meeting': return `✓ Meeting scheduled!`;
       case 'set_reminder': return `✓ Reminder set!`;
       case 'add_task': return `✓ Task created!`;
       case 'add_client': return `✓ ${action.client_name} added!`;
@@ -422,7 +488,13 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
   const handleRetry = () => {
     setTranscript('');
     setInterimTranscript('');
-    startListening();
+    setFallbackInput('');
+    
+    if (isWeb) {
+      startWebSpeechRecognition();
+    } else {
+      startNativeSpeechRecognition();
+    }
   };
 
   const getPhaseColor = () => {
@@ -433,6 +505,7 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
       case 'executing': return '#3b82f6';
       case 'success': return '#10b981';
       case 'error': return '#ef4444';
+      case 'fallback': return '#6366f1';
       default: return '#6366f1';
     }
   };
@@ -445,6 +518,7 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
       case 'executing': return 'rocket';
       case 'success': return 'checkmark-circle';
       case 'error': return 'alert-circle';
+      case 'fallback': return 'chatbubble-ellipses';
       default: return 'mic';
     }
   };
@@ -478,7 +552,7 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
               </TouchableOpacity>
             )}
 
-            {/* Assistant Avatar with Animation */}
+            {/* Avatar with Animation */}
             <View style={styles.avatarSection}>
               <Animated.View 
                 style={[
@@ -490,14 +564,14 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
                 ]}
               />
               <View style={[styles.avatar, { backgroundColor: getPhaseColor() }]}>
-                {phase === 'thinking' || phase === 'executing' || phase === 'requesting' ? (
+                {phase === 'thinking' || phase === 'executing' ? (
                   <ActivityIndicator color="#fff" size="large" />
                 ) : (
                   <Ionicons name={getPhaseIcon()} size={40} color="#fff" />
                 )}
               </View>
               
-              {/* Sound Waves - Only during listening */}
+              {/* Sound Waves */}
               {phase === 'listening' && (
                 <View style={styles.soundWaves}>
                   <Animated.View style={[styles.soundBar, { transform: [{ scaleY: waveAnim1 }] }]} />
@@ -509,19 +583,45 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
               )}
             </View>
 
-            {/* Assistant Title */}
+            {/* Title */}
             <Text style={styles.assistantTitle}>FounderTrack Assistant</Text>
 
-            {/* Main Message */}
+            {/* Message */}
             <Text style={styles.assistantMessage}>{assistantMessage}</Text>
 
-            {/* Live Transcript - Show what's being heard */}
+            {/* Live Transcript */}
             {(phase === 'listening' || phase === 'thinking') && displayedTranscript ? (
               <View style={styles.transcriptBox}>
                 <Text style={styles.transcriptLabel}>I heard:</Text>
                 <Text style={styles.transcriptText}>"{displayedTranscript}"</Text>
               </View>
             ) : null}
+
+            {/* Fallback Text Input */}
+            {phase === 'fallback' && (
+              <View style={styles.fallbackContainer}>
+                <View style={styles.inputWrapper}>
+                  <TextInput
+                    ref={inputRef}
+                    style={styles.textInput}
+                    placeholder='e.g., "Add expense 500 for lunch"'
+                    placeholderTextColor="#9ca3af"
+                    value={fallbackInput}
+                    onChangeText={setFallbackInput}
+                    onSubmitEditing={handleFallbackSubmit}
+                    returnKeyType="send"
+                    autoFocus
+                  />
+                  <TouchableOpacity 
+                    style={[styles.sendBtn, !fallbackInput.trim() && styles.sendBtnDisabled]}
+                    onPress={handleFallbackSubmit}
+                    disabled={!fallbackInput.trim()}
+                  >
+                    <Ionicons name="send" size={20} color={fallbackInput.trim() ? '#fff' : '#9ca3af'} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
 
             {/* Confirmation Buttons */}
             {phase === 'confirming' && (
@@ -532,12 +632,12 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.confirmBtn} onPress={handleConfirm}>
                   <Ionicons name="checkmark" size={20} color="#fff" />
-                  <Text style={styles.confirmBtnText}>Yes, do it!</Text>
+                  <Text style={styles.confirmBtnText}>Yes!</Text>
                 </TouchableOpacity>
               </View>
             )}
 
-            {/* Error/Retry State */}
+            {/* Error Retry */}
             {phase === 'error' && (
               <View style={styles.actionButtons}>
                 <TouchableOpacity style={styles.retryBtn} onPress={handleRetry}>
@@ -547,10 +647,10 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
               </View>
             )}
 
-            {/* Listening Tap-to-Stop Hint */}
+            {/* Stop Listening Button */}
             {phase === 'listening' && (
-              <TouchableOpacity style={styles.stopHint} onPress={stopListening}>
-                <Text style={styles.stopHintText}>Tap when done speaking</Text>
+              <TouchableOpacity style={styles.stopBtn} onPress={stopListening}>
+                <Text style={styles.stopBtnText}>Done Speaking</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -584,7 +684,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingBottom: Platform.OS === 'ios' ? 48 : 32,
     alignItems: 'center',
-    minHeight: 380,
+    minHeight: 400,
   },
   closeBtn: {
     position: 'absolute',
@@ -664,6 +764,35 @@ const styles = StyleSheet.create({
     color: '#111827',
     fontWeight: '500',
   },
+  fallbackContainer: {
+    width: '100%',
+    marginBottom: 16,
+  },
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f3f4f6',
+    borderRadius: 16,
+    paddingLeft: 16,
+    paddingRight: 6,
+  },
+  textInput: {
+    flex: 1,
+    paddingVertical: 14,
+    fontSize: 16,
+    color: '#111827',
+  },
+  sendBtn: {
+    backgroundColor: '#6366f1',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  sendBtnDisabled: {
+    backgroundColor: '#e5e7eb',
+  },
   actionButtons: {
     flexDirection: 'row',
     gap: 12,
@@ -700,16 +829,17 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#fff',
   },
-  stopHint: {
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 20,
+  stopBtn: {
+    paddingVertical: 14,
+    paddingHorizontal: 32,
+    borderRadius: 24,
     backgroundColor: '#fef2f2',
-    marginTop: 8,
+    borderWidth: 2,
+    borderColor: '#ef4444',
   },
-  stopHintText: {
+  stopBtnText: {
     color: '#ef4444',
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 16,
+    fontWeight: '700',
   },
 });
