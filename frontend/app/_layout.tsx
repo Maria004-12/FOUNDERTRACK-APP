@@ -12,6 +12,7 @@ export default function RootLayout() {
       <Stack.Screen name="tasks" />
       <Stack.Screen name="insights" />
       <Stack.Screen name="employees" />
+      <Stack.Screen name="analytics" />
       <Stack.Screen name="support" />
     </Stack>
   );
