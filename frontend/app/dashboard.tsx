@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import VoiceInput from '../components/VoiceInput';
+import VoiceInput, { ParsedVoiceData } from '../components/VoiceInput';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
