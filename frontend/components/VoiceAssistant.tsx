@@ -10,10 +10,12 @@ import {
   Animated,
   Easing,
   TextInput,
-  Keyboard
+  Keyboard,
+  Alert
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import ReminderService from '../services/ReminderService';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
