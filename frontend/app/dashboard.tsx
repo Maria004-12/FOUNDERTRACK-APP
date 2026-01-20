@@ -658,6 +658,20 @@ export default function DashboardScreen() {
                     </View>
                   )}
 
+                  {parsedData.date && (
+                    <View style={styles.parsedDataItem}>
+                      <Text style={styles.parsedDataLabel}>Date:</Text>
+                      <Text style={styles.parsedDataValue}>{parsedData.date}</Text>
+                    </View>
+                  )}
+
+                  {parsedData.time && (
+                    <View style={styles.parsedDataItem}>
+                      <Text style={styles.parsedDataLabel}>Time:</Text>
+                      <Text style={styles.parsedDataValue}>{parsedData.time}</Text>
+                    </View>
+                  )}
+
                   {parsedData.priority && (
                     <View style={styles.parsedDataItem}>
                       <Text style={styles.parsedDataLabel}>Priority:</Text>
