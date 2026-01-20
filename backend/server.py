@@ -16,7 +16,7 @@ import io
 import json
 
 ROOT_DIR = Path(__file__).parent
-load_env(ROOT_DIR / '.env')
+load_dotenv(ROOT_DIR / '.env')
 
 # Set Emergent LLM key
 EMERGENT_LLM_KEY = "sk-emergent-b7032B607D0D766319"
