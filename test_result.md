@@ -405,18 +405,14 @@ metadata:
 
 test_plan:
   current_focus:
-    - "Authentication with Emergent Google Social Login"
-    - "Dashboard API endpoint"
-    - "Income tracking CRUD endpoints"
-    - "Expense tracking CRUD endpoints"
-    - "Client management endpoints"
-    - "Goals tracking endpoints"
-    - "Task management endpoints"
-    - "Smart insights generation"
-  stuck_tasks: []
-  test_all: true
-  test_priority: "high_first"
+    - "Voice Assistant - Command Parsing"
+  stuck_tasks:
+    - "Voice Assistant - Command Parsing"
+  test_all: false
+  test_priority: "stuck_first"
 
 agent_communication:
   - agent: "main"
     message: "BizPulse MVP complete with all core features. Backend includes auth, dashboard, income/expense tracking, client management, goals, tasks, and insights. Frontend has 8 screens with beautiful mobile-first UI. Ready for comprehensive backend testing."
+  - agent: "testing"
+    message: "Backend testing completed. CRITICAL ISSUE: Voice Assistant completely broken due to invalid OpenAI API key. All other APIs (23/28 tests) working perfectly including meetings, reminders, dashboard, income, expenses, clients, goals, tasks, and insights. Need valid OpenAI API key to fix voice parsing."
