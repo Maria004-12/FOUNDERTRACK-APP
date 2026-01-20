@@ -977,20 +977,14 @@ async def parse_voice_input(
         raise HTTPException(status_code=401, detail="Not authenticated")
     
     try:
-        # Call OpenAI API with Emergent LLM key
-        async with httpx.AsyncClient() as client:
-            response = await client.post(
-                "https://api.openai.com/v1/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {EMERGENT_LLM_KEY}",
-                    "Content-Type": "application/json"
-                },
-                json={
-                    "model": "gpt-4o-mini",
-                    "messages": [
-                        {
-                            "role": "system",
-                            "content": """You are FounderTrack Voice Assistant - A Siri-like AI assistant for founders. Parse natural voice commands and extract structured data with intent detection.
+        # Use emergentintegrations library for LLM calls
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        tomorrow = (datetime.now(timezone.utc) + timedelta(days=1)).strftime("%Y-%m-%d")
+        
+        system_prompt = f"""You are FounderTrack Voice Assistant - A Siri-like AI assistant for founders. Parse natural voice commands and extract structured data with intent detection.
+
+Today's date is: {today}
+Tomorrow is: {tomorrow}
 
 Supported intents:
 - add_income / log_revenue: Record income/revenue
@@ -1015,7 +1009,7 @@ Extract from natural speech:
 - recurring (boolean - for reminders)
 
 Return ONLY valid JSON:
-{
+{{
   "intent": "add_income" | "add_expense" | "schedule_meeting" | "set_reminder" | "send_email" | "add_task" | "add_client",
   "type": "income" | "expense" | "meeting" | "reminder" | "email" | "task" | "client",
   "amount": number or null,
@@ -1029,49 +1023,47 @@ Return ONLY valid JSON:
   "priority": "high" | "medium" | "low" or null,
   "recurring": boolean or null,
   "confidence": 0.0 to 1.0
-}
+}}
 
 Examples:
 "Schedule a meeting at 9 PM today"
-→ {"intent": "schedule_meeting", "type": "meeting", "description": "Meeting", "time": "21:00", "date": "2026-01-19", "confidence": 0.9}
+→ {{"intent": "schedule_meeting", "type": "meeting", "description": "Meeting", "time": "21:00", "date": "{today}", "confidence": 0.9}}
 
 "Remind me to follow up with John tomorrow"
-→ {"intent": "set_reminder", "type": "reminder", "description": "Follow up with John", "date": "2026-01-20", "priority": "medium", "confidence": 0.95}
-
-"Send an email to Client A about payment follow-up"
-→ {"intent": "send_email", "type": "email", "client_name": "Client A", "email_subject": "Payment Follow-up", "description": "Regarding payment follow-up", "confidence": 0.85}
-
-"Remind the team to submit the report at 6 PM"
-→ {"intent": "set_reminder", "type": "reminder", "description": "Submit the report", "time": "18:00", "date": "2026-01-19", "priority": "high", "confidence": 0.9}
+→ {{"intent": "set_reminder", "type": "reminder", "description": "Follow up with John", "date": "{tomorrow}", "priority": "medium", "confidence": 0.95}}
 
 "Add expense 5000 for marketing"
-→ {"intent": "add_expense", "type": "expense", "amount": 5000, "category": "Marketing", "description": "marketing expense", "date": "2026-01-19", "confidence": 0.95}"""
-                        },
-                        {
-                            "role": "user",
-                            "content": request.text
-                        }
-                    ],
-                    "temperature": 0.1,
-                    "max_tokens": 200
-                },
-                timeout=30.0
-            )
-            
-            if response.status_code != 200:
-                raise HTTPException(status_code=500, detail="Failed to parse voice input")
-            
-            result = response.json()
-            parsed_text = result["choices"][0]["message"]["content"]
-            
-            # Parse JSON response
-            parsed_data = json.loads(parsed_text)
-            
-            return VoiceInputResponse(**parsed_data)
+→ {{"intent": "add_expense", "type": "expense", "amount": 5000, "category": "Marketing", "description": "marketing expense", "date": "{today}", "confidence": 0.95}}
+
+"Received 20000 from Client A"
+→ {{"intent": "add_income", "type": "income", "amount": 20000, "client_name": "Client A", "description": "Payment from Client A", "date": "{today}", "confidence": 0.95}}"""
+        
+        # Initialize LlmChat with Emergent key
+        chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id=f"voice_{user.user_id}_{datetime.now().timestamp()}",
+            system_message=system_prompt
+        ).with_model("openai", "gpt-4o-mini")
+        
+        # Create message and get response
+        user_message = UserMessage(text=request.text)
+        response_text = await chat.send_message(user_message)
+        
+        # Parse JSON response - handle potential markdown wrapping
+        if "```json" in response_text:
+            response_text = response_text.split("```json")[1].split("```")[0].strip()
+        elif "```" in response_text:
+            response_text = response_text.split("```")[1].split("```")[0].strip()
+        
+        parsed_data = json.loads(response_text)
+        
+        return parsed_data
     
-    except json.JSONDecodeError:
+    except json.JSONDecodeError as e:
+        logging.error(f"JSON parse error: {e}")
         raise HTTPException(status_code=500, detail="Failed to parse AI response")
     except Exception as e:
+        logging.error(f"Voice parse error: {e}")
         raise HTTPException(status_code=500, detail=f"Error: {str(e)}")
 
 # ==================== MEETINGS ENDPOINTS ====================
