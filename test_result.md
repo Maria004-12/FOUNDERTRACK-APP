@@ -241,6 +241,33 @@ backend:
         comment: "Rule-based insights including expense trends, client follow-ups, overdue tasks, and cash runway warnings"
 
 frontend:
+  - task: "Voice Assistant UI Component"
+    implemented: true
+    working: NA
+    file: "components/VoiceInput.tsx"
+    stuck_count: 1
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: NA
+        agent: "main"
+        comment: "Completely rewrote VoiceInput.tsx with tap-to-talk flow. Uses cross-platform text input instead of iOS-only Alert.prompt. States: idle->listening->processing->success/error. Shows example commands and proper feedback."
+      - working: false
+        agent: "user"
+        comment: "User reported errors on stop recording, wanted Hey Siri-like experience"
+
+  - task: "Voice Action Handler in Dashboard"
+    implemented: true
+    working: NA
+    file: "app/dashboard.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: NA
+        agent: "main"
+        comment: "Updated handleSaveVoiceData to handle all voice intents: income, expense, task, client, meeting, reminder, email. Shows confirmation modal with details before saving."
+
   - task: "Login screen with Google OAuth"
     implemented: true
     working: NA
