@@ -120,6 +120,27 @@ class Employee(BaseModel):
     notes: Optional[str] = None
     created_at: datetime
 
+class Meeting(BaseModel):
+    user_id: str
+    title: str
+    description: Optional[str] = None
+    date: str  # YYYY-MM-DD
+    time: Optional[str] = None  # HH:MM
+    participants: Optional[str] = None
+    status: str = "scheduled"  # scheduled, completed, cancelled
+    created_at: datetime
+
+class Reminder(BaseModel):
+    user_id: str
+    title: str
+    description: Optional[str] = None
+    date: str  # YYYY-MM-DD
+    time: Optional[str] = None  # HH:MM
+    priority: str = "medium"  # high, medium, low
+    recurring: bool = False
+    status: str = "active"  # active, completed, cancelled
+    created_at: datetime
+
 # ==================== HEALTH CHECK ====================
 
 # Add health check endpoint
