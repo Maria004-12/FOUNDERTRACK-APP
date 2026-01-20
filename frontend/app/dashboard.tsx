@@ -134,6 +134,57 @@ export default function DashboardScreen() {
     }
   };
 
+  const handleVoiceParsed = (data: any) => {
+    setParsedData(data);
+    setVoiceModalVisible(true);
+  };
+
+  const handleSaveVoiceData = async () => {
+    if (!parsedData) return;
+
+    try {
+      setSaving(true);
+      const token = await AsyncStorage.getItem('session_token');
+
+      if (parsedData.type === 'income') {
+        const params = new URLSearchParams({
+          amount: parsedData.amount.toString(),
+          category: parsedData.category || 'Other',
+          note: parsedData.description || '',
+        });
+
+        await fetch(`${BACKEND_URL}/api/income?${params.toString()}`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        Alert.alert('Success', 'Income added successfully!');
+      } else if (parsedData.type === 'expense') {
+        const params = new URLSearchParams({
+          amount: parsedData.amount.toString(),
+          category: parsedData.category || 'Other',
+          note: parsedData.description || '',
+        });
+
+        await fetch(`${BACKEND_URL}/api/expenses?${params.toString()}`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        Alert.alert('Success', 'Expense added successfully!');
+      }
+
+      setVoiceModalVisible(false);
+      setParsedData(null);
+      fetchDashboard(); // Refresh dashboard
+    } catch (error) {
+      console.error('Save error:', error);
+      Alert.alert('Error', 'Failed to save data');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'green': return '#10b981';
