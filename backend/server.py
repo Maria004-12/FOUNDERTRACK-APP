@@ -653,6 +653,103 @@ async def update_task(
     
     return {"message": "Task updated"}
 
+# ==================== ANALYTICS & TRENDS ====================
+
+@api_router.get("/analytics/trends")
+async def get_analytics_trends(
+    period: str = "week",  # week, month, 3months
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    today = datetime.now(timezone.utc)
+    
+    # Determine date range based on period
+    if period == "week":
+        days_back = 7
+    elif period == "month":
+        days_back = 30
+    elif period == "3months":
+        days_back = 90
+    else:
+        days_back = 7
+    
+    start_date = (today - timedelta(days=days_back)).strftime("%Y-%m-%d")
+    today_str = today.strftime("%Y-%m-%d")
+    
+    # Get all income for the period
+    income_cursor = db.income.find({
+        "user_id": user.user_id,
+        "date": {"$gte": start_date, "$lte": today_str}
+    }, {"_id": 0})
+    income_list = await income_cursor.to_list(10000)
+    
+    # Get all expenses for the period
+    expense_cursor = db.expenses.find({
+        "user_id": user.user_id,
+        "date": {"$gte": start_date, "$lte": today_str}
+    }, {"_id": 0})
+    expense_list = await expense_cursor.to_list(10000)
+    
+    # Group by date
+    revenue_by_date = {}
+    expense_by_date = {}
+    
+    for inc in income_list:
+        date = inc["date"]
+        revenue_by_date[date] = revenue_by_date.get(date, 0) + inc["amount"]
+    
+    for exp in expense_list:
+        date = exp["date"]
+        expense_by_date[date] = expense_by_date.get(date, 0) + exp["amount"]
+    
+    # Generate all dates in range
+    date_range = []
+    current = datetime.fromisoformat(start_date)
+    end = datetime.fromisoformat(today_str)
+    
+    while current <= end:
+        date_range.append(current.strftime("%Y-%m-%d"))
+        current += timedelta(days=1)
+    
+    # Build trend data
+    trends = []
+    for date in date_range:
+        revenue = revenue_by_date.get(date, 0)
+        expenses = expense_by_date.get(date, 0)
+        profit = revenue - expenses
+        
+        trends.append({
+            "date": date,
+            "revenue": revenue,
+            "expenses": expenses,
+            "profit": profit
+        })
+    
+    # Calculate summary stats
+    total_revenue = sum([t["revenue"] for t in trends])
+    total_expenses = sum([t["expenses"] for t in trends])
+    total_profit = total_revenue - total_expenses
+    avg_daily_revenue = total_revenue / max(len(trends), 1)
+    avg_daily_expenses = total_expenses / max(len(trends), 1)
+    
+    return {
+        "period": period,
+        "start_date": start_date,
+        "end_date": today_str,
+        "trends": trends,
+        "summary": {
+            "total_revenue": total_revenue,
+            "total_expenses": total_expenses,
+            "total_profit": total_profit,
+            "avg_daily_revenue": avg_daily_revenue,
+            "avg_daily_expenses": avg_daily_expenses
+        }
+    }
+
 # ==================== EMPLOYEE MANAGEMENT ====================
 
 @api_router.post("/employees/upload-excel")
