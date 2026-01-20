@@ -146,7 +146,8 @@ export default function DashboardScreen() {
       setSaving(true);
       const token = await AsyncStorage.getItem('session_token');
 
-      if (parsedData.type === 'income') {
+      // Handle different intents
+      if (parsedData.intent === 'add_income' || parsedData.type === 'income') {
         const params = new URLSearchParams({
           amount: parsedData.amount.toString(),
           category: parsedData.category || 'Other',
@@ -158,8 +159,9 @@ export default function DashboardScreen() {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         
-        Alert.alert('Success', 'Income added successfully!');
-      } else if (parsedData.type === 'expense') {
+        Alert.alert('✅ Success', 'Income added successfully!');
+        
+      } else if (parsedData.intent === 'add_expense' || parsedData.type === 'expense') {
         const params = new URLSearchParams({
           amount: parsedData.amount.toString(),
           category: parsedData.category || 'Other',
@@ -171,7 +173,33 @@ export default function DashboardScreen() {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         
-        Alert.alert('Success', 'Expense added successfully!');
+        Alert.alert('✅ Success', 'Expense added successfully!');
+        
+      } else if (parsedData.intent === 'add_task' || parsedData.type === 'task') {
+        const params = new URLSearchParams({
+          title: parsedData.description || 'New Task',
+          priority: parsedData.priority || 'medium',
+        });
+
+        await fetch(`${BACKEND_URL}/api/tasks?${params.toString()}`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        Alert.alert('✅ Success', 'Task created successfully!');
+        
+      } else if (parsedData.intent === 'add_client' && parsedData.client_name) {
+        const params = new URLSearchParams({
+          name: parsedData.client_name,
+          performance_status: 'active',
+        });
+
+        await fetch(`${BACKEND_URL}/api/clients?${params.toString()}`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        Alert.alert('✅ Success', 'Client added successfully!');
       }
 
       setVoiceModalVisible(false);
@@ -179,7 +207,7 @@ export default function DashboardScreen() {
       fetchDashboard(); // Refresh dashboard
     } catch (error) {
       console.error('Save error:', error);
-      Alert.alert('Error', 'Failed to save data');
+      Alert.alert('❌ Error', 'Failed to save data. Please try again.');
     } finally {
       setSaving(false);
     }
