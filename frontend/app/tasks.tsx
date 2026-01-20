@@ -215,7 +215,9 @@ export default function TasksScreen() {
             <View key={index} style={styles.taskCard}>
               <View style={styles.taskHeader}>
                 <View style={[styles.priorityDot, { backgroundColor: getPriorityColor(task.priority) }]} />
-                <Text style={styles.taskTitle}>{task.title}</Text>
+                <Text style={[styles.taskTitle, task.status === 'completed' && styles.taskTitleCompleted]}>
+                  {task.title}
+                </Text>
               </View>
               {task.description && (
                 <Text style={styles.taskDescription}>{task.description}</Text>
@@ -235,6 +237,26 @@ export default function TasksScreen() {
                 {task.deadline && (
                   <Text style={styles.deadlineText}>{task.deadline}</Text>
                 )}
+              </View>
+              
+              {/* Action Buttons */}
+              <View style={styles.taskActions}>
+                {task.status !== 'completed' && (
+                  <TouchableOpacity 
+                    style={styles.actionBtn}
+                    onPress={() => completeTask(task.title)}
+                  >
+                    <Ionicons name="checkmark-circle-outline" size={20} color="#10b981" />
+                    <Text style={[styles.actionBtnText, { color: '#10b981' }]}>Complete</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity 
+                  style={styles.actionBtn}
+                  onPress={() => deleteTask(task.title)}
+                >
+                  <Ionicons name="trash-outline" size={20} color="#ef4444" />
+                  <Text style={[styles.actionBtnText, { color: '#ef4444' }]}>Delete</Text>
+                </TouchableOpacity>
               </View>
             </View>
           ))
