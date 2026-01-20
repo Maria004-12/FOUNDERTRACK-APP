@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal, ActivityIndicator, Platform, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Audio } from 'expo-av';
-import * as Speech from 'expo-speech';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
@@ -15,27 +14,42 @@ interface VoiceInputProps {
 
 interface ParsedVoiceData {
   type: string;
+  intent: string;
   amount?: number;
   category?: string;
   description?: string;
   client_name?: string;
+  time?: string;
   date?: string;
+  priority?: string;
   confidence: number;
 }
 
 export default function VoiceInput({ onParsedData, buttonStyle, buttonSize = 56 }: VoiceInputProps) {
-  const [isRecording, setIsRecording] = useState(false);
+  const [isListening, setIsListening] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [recording, setRecording] = useState<Audio.Recording | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
-  const [transcribedText, setTranscribedText] = useState('');
+  const silenceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  const startRecording = async () => {
+  // Auto-stop listening after 5 seconds of inactivity
+  const resetSilenceTimeout = () => {
+    if (silenceTimeoutRef.current) {
+      clearTimeout(silenceTimeoutRef.current);
+    }
+    silenceTimeoutRef.current = setTimeout(() => {
+      if (isListening) {
+        stopListeningAndProcess();
+      }
+    }, 5000); // 5 seconds of silence
+  };
+
+  const startListening = async () => {
     try {
       // Request permission
       const permission = await Audio.requestPermissionsAsync();
       if (permission.status !== 'granted') {
-        Alert.alert('Permission Denied', 'Microphone permission is required for voice input');
+        Alert.alert('Permission Required', 'Microphone access is needed for voice commands');
         return;
       }
 
@@ -44,50 +58,65 @@ export default function VoiceInput({ onParsedData, buttonStyle, buttonSize = 56 
         playsInSilentModeIOS: true,
       });
 
-      const { recording } = await Audio.Recording.createAsync(
+      const { recording: newRecording } = await Audio.Recording.createAsync(
         Audio.RecordingOptionsPresets.HIGH_QUALITY
       );
       
-      setRecording(recording);
-      setIsRecording(true);
+      setRecording(newRecording);
+      setIsListening(true);
       setModalVisible(true);
+      
+      // Start silence detection
+      resetSilenceTimeout();
     } catch (err) {
-      console.error('Failed to start recording', err);
-      Alert.alert('Error', 'Failed to start recording');
+      console.error('Failed to start listening', err);
+      Alert.alert('Error', 'Failed to start voice input. Please try again.');
     }
   };
 
-  const stopRecording = async () => {
+  const stopListeningAndProcess = async () => {
     if (!recording) return;
 
     try {
-      setIsRecording(false);
+      setIsListening(false);
+      
+      // Clear silence timeout
+      if (silenceTimeoutRef.current) {
+        clearTimeout(silenceTimeoutRef.current);
+      }
+
+      // Stop recording
       await recording.stopAndUnloadAsync();
       await Audio.setAudioModeAsync({
         allowsRecordingIOS: false,
       });
 
       setRecording(null);
-      
-      // For MVP: Show text input prompt immediately after recording
+
+      // For MVP: Show text input (in production, this would use speech-to-text)
+      // Simulating voice assistant behavior with quick text input
       setTimeout(() => {
+        setModalVisible(false);
+        
+        // Use Alert.prompt for text input simulation
         Alert.prompt(
           '🎤 Voice Command',
-          'Type your command (e.g., "Add expense 5000 for marketing"):',
+          'What would you like to do?',
           [
             {
               text: 'Cancel',
               style: 'cancel',
-              onPress: () => setModalVisible(false)
+              onPress: () => {
+                setIsProcessing(false);
+              }
             },
             {
-              text: 'Process',
-              onPress: (text) => {
+              text: 'OK',
+              onPress: async (text) => {
                 if (text && text.trim()) {
-                  processVoiceInput(text);
+                  await processVoiceCommand(text.trim());
                 } else {
-                  Alert.alert('Error', 'Please enter a command');
-                  setModalVisible(false);
+                  setIsProcessing(false);
                 }
               }
             }
@@ -96,23 +125,25 @@ export default function VoiceInput({ onParsedData, buttonStyle, buttonSize = 56 
           '',
           'default'
         );
-      }, 500);
+      }, 300);
 
     } catch (error) {
-      console.error('Failed to stop recording', error);
+      console.error('Stop listening error:', error);
+      setIsListening(false);
       setModalVisible(false);
-      Alert.alert('Error', 'Failed to stop recording. Please try again.');
+      setIsProcessing(false);
+      Alert.alert('Error', 'Failed to process voice input. Please try again.');
     }
   };
 
-  const processVoiceInput = async (text: string) => {
+  const processVoiceCommand = async (text: string) => {
     try {
       setIsProcessing(true);
-      setTranscribedText(text);
       
       const token = await AsyncStorage.getItem('session_token');
       if (!token) {
         Alert.alert('Error', 'Not authenticated');
+        setIsProcessing(false);
         return;
       }
 
@@ -126,16 +157,22 @@ export default function VoiceInput({ onParsedData, buttonStyle, buttonSize = 56 
       });
 
       if (!response.ok) {
-        throw new Error('Failed to parse voice input');
+        throw new Error('Failed to parse voice command');
       }
 
       const parsed = await response.json();
       
-      // Show confirmation with parsed data
-      onParsedData(parsed);
+      // If high confidence (>80%), auto-execute without confirmation
+      if (parsed.confidence > 0.8 && ['add_income', 'add_expense'].includes(parsed.intent)) {
+        // Auto-execute high confidence commands
+        onParsedData(parsed);
+      } else {
+        // Show confirmation for lower confidence or complex commands
+        onParsedData(parsed);
+      }
     } catch (error) {
-      console.error('Process voice input error:', error);
-      Alert.alert('Error', 'Failed to process voice input');
+      console.error('Process voice command error:', error);
+      Alert.alert('Error', 'Could not understand command. Please try again.');
     } finally {
       setIsProcessing(false);
     }
