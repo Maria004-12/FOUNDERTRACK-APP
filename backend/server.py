@@ -138,8 +138,11 @@ class Reminder(BaseModel):
     date: str  # YYYY-MM-DD
     time: Optional[str] = None  # HH:MM
     priority: str = "medium"  # high, medium, low
-    recurring: bool = False
-    status: str = "active"  # active, completed, cancelled
+    recurring: str = "none"  # none, daily, weekly, monthly
+    recurring_day: Optional[int] = None  # 0-6 for weekly (Sunday=0), 1-31 for monthly
+    status: str = "active"  # active, completed, snoozed, cancelled
+    notification_id: Optional[str] = None
+    snooze_count: int = 0
     created_at: datetime
 
 # ==================== HEALTH CHECK ====================
