@@ -14,12 +14,13 @@ import httpx
 import pandas as pd
 import io
 import json
+from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# Set Emergent LLM key
-EMERGENT_LLM_KEY = "sk-emergent-b7032B607D0D766319"
+# Get Emergent LLM key from environment or use default
+EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY', 'sk-emergent-b7032B607D0D766319')
 
 # MongoDB connection
 mongo_url = os.environ['MONGO_URL']
