@@ -393,6 +393,7 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
   const executeAction = async (action: AssistantAction) => {
     try {
       const token = await AsyncStorage.getItem('session_token');
+      const taskName = (action as any).task_name || action.description;
       
       if (action.intent === 'add_income' || action.type === 'income') {
         const params = new URLSearchParams({
@@ -454,6 +455,28 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
           method: 'POST',
           headers: { 'Authorization': `Bearer ${token}` }
         });
+      } else if (action.intent === 'complete_task') {
+        // Complete a task by name
+        const params = new URLSearchParams({ title: taskName || '' });
+        const response = await fetch(`${BACKEND_URL}/api/tasks/complete?${params.toString()}`, {
+          method: 'PUT',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!response.ok) {
+          const err = await response.json();
+          throw new Error(err.detail || 'Task not found');
+        }
+      } else if (action.intent === 'delete_task') {
+        // Delete a task by name
+        const params = new URLSearchParams({ title: taskName || '' });
+        const response = await fetch(`${BACKEND_URL}/api/tasks?${params.toString()}`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!response.ok) {
+          const err = await response.json();
+          throw new Error(err.detail || 'Task not found');
+        }
       }
 
       setPhase('success');
