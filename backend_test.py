@@ -429,6 +429,139 @@ class BizPulseAPITester:
         except Exception as e:
             self.log_result("Task - Status Filter", False, f"Error: {str(e)}")
     
+    async def test_voice_assistant_endpoints(self):
+        """Test Voice Assistant endpoints - PRIMARY FOCUS"""
+        print("\n🎤 Testing Voice Assistant Endpoints...")
+        
+        # Test POST /voice/parse with various commands
+        test_commands = [
+            "Add expense 5000 for marketing",
+            "Received 20000 from Client A", 
+            "Schedule meeting at 9 PM",
+            "Remind me to follow up tomorrow",
+            "Create task: review reports"
+        ]
+        
+        for i, command in enumerate(test_commands):
+            try:
+                response = await self.client.post(
+                    f"{BACKEND_URL}/voice/parse",
+                    headers=self.get_auth_headers(),
+                    json={"text": command}
+                )
+                
+                if response.status_code == 200:
+                    data = response.json()
+                    # Check required fields
+                    required_fields = ["intent", "type", "confidence"]
+                    if all(field in data for field in required_fields):
+                        confidence = data.get("confidence", 0)
+                        intent = data.get("intent", "unknown")
+                        self.log_result(f"Voice Parse - Command {i+1}", True, 
+                                      f"'{command}' -> {intent} (confidence: {confidence})")
+                    else:
+                        self.log_result(f"Voice Parse - Command {i+1}", False, 
+                                      f"Missing required fields in response: {data}")
+                else:
+                    self.log_result(f"Voice Parse - Command {i+1}", False, 
+                                  f"Status code: {response.status_code}, Response: {response.text}")
+            except Exception as e:
+                self.log_result(f"Voice Parse - Command {i+1}", False, f"Error: {str(e)}")
+    
+    async def test_meetings_endpoints(self):
+        """Test Meetings endpoints"""
+        print("\n📅 Testing Meetings Endpoints...")
+        
+        # Test POST /meetings
+        meeting_data = {
+            "title": "Strategy Planning Meeting",
+            "description": "Quarterly business strategy review",
+            "date": "2024-01-25",
+            "time": "14:00",
+            "participants": "Team leads, CEO"
+        }
+        
+        try:
+            response = await self.client.post(
+                f"{BACKEND_URL}/meetings",
+                headers=self.get_auth_headers(),
+                json=meeting_data
+            )
+            if response.status_code == 200:
+                data = response.json()
+                if "meeting" in data and data["meeting"]["title"] == "Strategy Planning Meeting":
+                    self.log_result("Meeting - Create", True, "Successfully created meeting")
+                else:
+                    self.log_result("Meeting - Create", False, f"Unexpected response: {data}")
+            else:
+                self.log_result("Meeting - Create", False, f"Status code: {response.status_code}, Response: {response.text}")
+        except Exception as e:
+            self.log_result("Meeting - Create", False, f"Error: {str(e)}")
+        
+        # Test GET /meetings
+        try:
+            response = await self.client.get(
+                f"{BACKEND_URL}/meetings",
+                headers=self.get_auth_headers()
+            )
+            if response.status_code == 200:
+                data = response.json()
+                if "meetings" in data and isinstance(data["meetings"], list):
+                    self.log_result("Meeting - Get All", True, f"Retrieved {len(data['meetings'])} meetings")
+                else:
+                    self.log_result("Meeting - Get All", False, f"Unexpected response format: {data}")
+            else:
+                self.log_result("Meeting - Get All", False, f"Status code: {response.status_code}")
+        except Exception as e:
+            self.log_result("Meeting - Get All", False, f"Error: {str(e)}")
+    
+    async def test_reminders_endpoints(self):
+        """Test Reminders endpoints"""
+        print("\n⏰ Testing Reminders Endpoints...")
+        
+        # Test POST /reminders
+        reminder_data = {
+            "title": "Follow up with Client A",
+            "description": "Check on payment status and next project",
+            "date": "2024-01-26",
+            "time": "10:00",
+            "priority": "high"
+        }
+        
+        try:
+            response = await self.client.post(
+                f"{BACKEND_URL}/reminders",
+                headers=self.get_auth_headers(),
+                json=reminder_data
+            )
+            if response.status_code == 200:
+                data = response.json()
+                if "reminder" in data and data["reminder"]["title"] == "Follow up with Client A":
+                    self.log_result("Reminder - Create", True, "Successfully created reminder")
+                else:
+                    self.log_result("Reminder - Create", False, f"Unexpected response: {data}")
+            else:
+                self.log_result("Reminder - Create", False, f"Status code: {response.status_code}, Response: {response.text}")
+        except Exception as e:
+            self.log_result("Reminder - Create", False, f"Error: {str(e)}")
+        
+        # Test GET /reminders
+        try:
+            response = await self.client.get(
+                f"{BACKEND_URL}/reminders",
+                headers=self.get_auth_headers()
+            )
+            if response.status_code == 200:
+                data = response.json()
+                if "reminders" in data and isinstance(data["reminders"], list):
+                    self.log_result("Reminder - Get All", True, f"Retrieved {len(data['reminders'])} reminders")
+                else:
+                    self.log_result("Reminder - Get All", False, f"Unexpected response format: {data}")
+            else:
+                self.log_result("Reminder - Get All", False, f"Status code: {response.status_code}")
+        except Exception as e:
+            self.log_result("Reminder - Get All", False, f"Error: {str(e)}")
+
     async def test_insights_endpoint(self):
         """Test smart insights generation"""
         print("\n🧠 Testing Insights Endpoint...")
