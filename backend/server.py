@@ -679,6 +679,101 @@ async def update_task(
     
     return {"message": "Task updated"}
 
+@api_router.put("/tasks/complete")
+async def complete_task_by_title(
+    title: str,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    """Complete a task by matching title (for voice commands)"""
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    # Find task by partial title match (case-insensitive)
+    task = await db.tasks.find_one({
+        "user_id": user.user_id,
+        "title": {"$regex": title, "$options": "i"},
+        "status": {"$ne": "completed"}
+    })
+    
+    if not task:
+        raise HTTPException(status_code=404, detail=f"No pending task found matching '{title}'")
+    
+    await db.tasks.update_one(
+        {"_id": task["_id"]},
+        {"$set": {"status": "completed"}}
+    )
+    
+    return {"message": "Task completed", "task_title": task["title"]}
+
+@api_router.delete("/tasks")
+async def delete_task_by_title(
+    title: str,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    """Delete a task by matching title (for voice commands)"""
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    # Find task by partial title match (case-insensitive)
+    task = await db.tasks.find_one({
+        "user_id": user.user_id,
+        "title": {"$regex": title, "$options": "i"}
+    })
+    
+    if not task:
+        raise HTTPException(status_code=404, detail=f"No task found matching '{title}'")
+    
+    await db.tasks.delete_one({"_id": task["_id"]})
+    
+    return {"message": "Task deleted", "task_title": task["title"]}
+
+@api_router.delete("/tasks/{task_title}")
+async def delete_task_by_exact_title(
+    task_title: str,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    """Delete a task by exact title (URL encoded)"""
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    result = await db.tasks.delete_one({
+        "user_id": user.user_id,
+        "title": task_title
+    })
+    
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail=f"Task '{task_title}' not found")
+    
+    return {"message": "Task deleted"}
+
+@api_router.put("/tasks/{task_title}/status")
+async def update_task_status_by_title(
+    task_title: str,
+    status: str,
+    authorization: Optional[str] = Header(None),
+    session_token: Optional[str] = Cookie(None)
+):
+    """Update task status by exact title (URL encoded)"""
+    user = await get_current_user(authorization, session_token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    result = await db.tasks.update_one(
+        {"user_id": user.user_id, "title": task_title},
+        {"$set": {"status": status}}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail=f"Task '{task_title}' not found")
+    
+    return {"message": f"Task status updated to {status}"}
+
 # ==================== ANALYTICS & TRENDS ====================
 
 @api_router.get("/analytics/trends")
