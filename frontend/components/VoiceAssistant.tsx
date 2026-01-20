@@ -351,6 +351,7 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
 
   const generateConfirmationMessage = (action: AssistantAction): string => {
     const { intent, amount, category, description, client_name, time, date } = action;
+    const taskName = (action as any).task_name || description;
     
     switch (intent) {
       case 'add_expense':
@@ -365,6 +366,10 @@ export default function VoiceAssistant({ onActionComplete, buttonSize = 64 }: Vo
         return `On it! Creating task: "${description}".`;
       case 'add_client':
         return `Sure! Adding ${client_name} to your clients.`;
+      case 'complete_task':
+        return `Marking "${taskName}" as complete.`;
+      case 'delete_task':
+        return `Deleting task "${taskName}".`;
       default:
         return `Processing: ${description || 'your request'}`;
     }
