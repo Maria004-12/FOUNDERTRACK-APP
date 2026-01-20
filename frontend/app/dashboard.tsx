@@ -44,6 +44,9 @@ export default function DashboardScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [userName, setUserName] = useState('User');
+  const [voiceModalVisible, setVoiceModalVisible] = useState(false);
+  const [parsedData, setParsedData] = useState<any>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     loadUserName();
